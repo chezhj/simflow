@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, Mock, patch
 from django.db.models.query import QuerySet
 from django.test import RequestFactory, TestCase
 
-from checklist.models import Attribute, FlightItemState, FlightSession, FlightSessionAttribute, UserAttributeDefault
+from checklist.models import Attribute, FlightItemState, FlightSession, FlightSessionAttribute, Procedure, UserAttributeDefault
 from checklist.tests.testFactories import (
     AttributeFactory,
     CheckItemFactory,
@@ -749,6 +749,67 @@ class TestProcedureDetailView(ViewTestCase):
         self.assertEqual(FlightItemState.objects.filter(flight_session=session).count(), 1)
         procedure_detail(request, slug=item.procedure.slug)
         self.assertEqual(FlightItemState.objects.filter(flight_session=session).count(), 1)
+
+    def test_picker_step_on_normal_procedure_is_its_own_step(self):
+        """Viewing a NORMAL procedure uses its own step as the done watermark."""
+        from datetime import datetime, timezone
+        proc_a = ProcedureFactory(step=10, category=Procedure.NORMAL)
+        proc_b = ProcedureFactory(step=20, category=Procedure.NORMAL)
+        proc_c = ProcedureFactory(step=30, category=Procedure.NORMAL)
+        CheckItemFactory(procedure=proc_a)
+        CheckItemFactory(procedure=proc_b)
+        CheckItemFactory(procedure=proc_c)
+
+        request = self.create_request_with_session("/")
+        _create_session_with_flight(request, [])
+
+        response = procedure_detail(request, slug=proc_c.slug)
+        self.assertEqual(response.context_data["picker_step"], 30)
+
+    def test_situational_detour_does_not_grey_the_whole_flow(self):
+        """A SITUATIONAL procedure (e.g. waypoint reached, step 50) sits high in
+        the step order. Its step must NOT become the picker watermark, or every
+        normal procedure before it fades out as "done". Instead the watermark is
+        the detour-proof open procedure, so only genuinely-completed procedures
+        are marked done. Regression test for the waypoint-reached picker bug."""
+        from datetime import datetime, timezone
+        proc_a = ProcedureFactory(step=10, category=Procedure.NORMAL)
+        proc_b = ProcedureFactory(step=20, category=Procedure.NORMAL)
+        proc_c = ProcedureFactory(step=30, category=Procedure.NORMAL)
+        waypoint = ProcedureFactory(step=50, category=Procedure.SITUATIONAL)
+        item_a = CheckItemFactory(procedure=proc_a)
+        CheckItemFactory(procedure=proc_b)
+        CheckItemFactory(procedure=proc_c)
+        CheckItemFactory(procedure=waypoint)
+
+        request = self.create_request_with_session("/")
+        session = _create_session_with_flight(request, [])
+        # Pilot has completed only proc_a; the real open procedure is proc_b.
+        FlightItemState.objects.create(
+            flight_session=session,
+            checklist_item=item_a,
+            status="checked",
+            source="manual",
+            checked_at=datetime.now(tz=timezone.utc),
+        )
+
+        response = procedure_detail(request, slug=waypoint.slug)
+        # Watermark follows real flow progress (proc_b, step 20), not the
+        # situational procedure's own step 50.
+        self.assertEqual(response.context_data["picker_step"], 20)
+        self.assertNotEqual(response.context_data["picker_step"], waypoint.step)
+
+        # Only procedures below the watermark are "done": proc_a (10) yes,
+        # proc_b (20) and proc_c (30) are still open, not greyed out.
+        done_steps = [
+            p.step
+            for group in response.context_data["procedure_groups"]
+            for p in group["procedures"]
+            if p.step < response.context_data["picker_step"]
+        ]
+        self.assertIn(10, done_steps)
+        self.assertNotIn(20, done_steps)
+        self.assertNotIn(30, done_steps)
 
 
 class TestUpdateSessionRole(TestCase):

@@ -997,8 +997,20 @@ def procedure_detail(request, slug=None, pk=None):
     all_procedures = list(Procedure.objects.order_by("step"))
     conditional_proc_slugs = [p.slug for p in all_procedures if p.show_rule is not None]
 
+    # Sidebar "done" fade and group counts track real flow progress, not the
+    # viewed page. A detour into an out-of-flow (non-NORMAL) procedure sits at a
+    # high step (go-around 30, waypoint reached 50); using its step as the
+    # watermark greys the entire flow at once. Fall back to the detour-proof
+    # open procedure — the same value idle's sidebar uses.
+    if procedure2view.category == Procedure.NORMAL:
+        picker_step = procedure2view.step
+    else:
+        open_proc = _first_open_procedure(flight_session)
+        picker_step = open_proc.step if open_proc else procedure2view.step
+
     context = {
         "procedure": procedure2view,
+        "picker_step": picker_step,
         "keep_screen_on": _keep_screen_on(flight_session),
         "check_items": check_items,
         "nextproc": nextproc,
@@ -1006,7 +1018,7 @@ def procedure_detail(request, slug=None, pk=None):
         "proctime": query_time,
         "all_procedures": all_procedures,
         "procedure_groups": _build_procedure_groups(
-            all_procedures, current_step=procedure2view.step
+            all_procedures, current_step=picker_step
         ),
         "conditional_proc_slugs_json": json.dumps(conditional_proc_slugs),
         "flight_session": flight_session,
