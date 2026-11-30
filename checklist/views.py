@@ -29,7 +29,7 @@ from .models import (
     UserAttributeDefault,
     UserProfile,
 )
-from .phase import is_optional
+from .phase import DONE_STATUSES, is_optional
 from .rules import evaluate_rule
 
 
@@ -867,7 +867,7 @@ def _first_open_procedure(flight_session):
     )
     done_item_ids = set(
         FlightItemState.objects.filter(
-            flight_session=flight_session, status__in=["checked", "skipped"]
+            flight_session=flight_session, status__in=DONE_STATUSES
         ).values_list("checklist_item_id", flat=True)
     )
 
@@ -973,6 +973,8 @@ def procedure_detail(request, slug=None, pk=None):
             item.checked_css = f"ci-{state.source}"  # "ci-manual" or "ci-auto"
         elif state and state.status == "skipped":
             item.checked_css = "ci-skipped"
+        elif state and state.status == "not_required":
+            item.checked_css = "ci-not-required"
         else:
             item.checked_css = ""  # pending/absent → unchecked
 

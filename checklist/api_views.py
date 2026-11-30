@@ -9,7 +9,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from . import flight_phase
 from .models import Attribute, CheckItem, FlightItemState, FlightSession, FlightSessionAttribute, IdleDataref, Procedure
-from .phase import PhaseContext, active_attribute_ids, phase_state
+from .phase import DONE_STATUSES, PhaseContext, active_attribute_ids, phase_state
 from .rules import collect_datarefs, collect_leaf_evaluations, evaluate_rule
 
 # The poll cursor is a server timestamp echoed back to the client (see poll_view).
@@ -19,6 +19,13 @@ from .rules import collect_datarefs, collect_leaf_evaluations, evaluate_rule
 # boundary — is never permanently skipped. markItem is idempotent, so re-sending a
 # handful of recent items each poll is harmless.
 _POLL_OVERLAP = timedelta(seconds=2)
+
+# Poll "source" token the browser's markItem() keys its row styling off. Statuses
+# not listed here (i.e. "checked") carry their own source (MANUAL / AUTO).
+_POLL_SOURCE_BY_STATUS = {
+    "skipped": "SKIPPED",
+    "not_required": "NOT_REQUIRED",
+}
 
 
 def _get_flight_session(request):
@@ -74,14 +81,14 @@ def poll_view(request):
 
     states = FlightItemState.objects.filter(
         flight_session=session,
-        status__in=("checked", "skipped"),
+        status__in=DONE_STATUSES,
         checked_at__gt=since_dt,
     ).select_related("checklist_item")
 
     checked_items = [
         {
             "id": s.checklist_item.pk,
-            "source": "SKIPPED" if s.status == "skipped" else s.source.upper(),
+            "source": _POLL_SOURCE_BY_STATUS.get(s.status, s.source.upper() if s.source else "AUTO"),
         }
         for s in states
     ]
@@ -145,7 +152,7 @@ def poll_view(request):
                     FlightItemState.objects.filter(
                         flight_session=session,
                         checklist_item__in=proc_visible,
-                        status__in=("checked", "skipped"),
+                        status__in=DONE_STATUSES,
                     ).values_list("checklist_item_id", flat=True)
                 )
                 all_done = all(i.pk in proc_done_ids for i in proc_visible)

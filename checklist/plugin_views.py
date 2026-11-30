@@ -32,6 +32,7 @@ from .models import (
     UserProfile,
 )
 from .phase import (
+    DONE_STATUSES,
     active_attribute_ids,
     done_item_ids,
     gate_item,
@@ -303,7 +304,7 @@ def plugin_check_next(request):
 
     done_ids = set(
         FlightItemState.objects.filter(
-            flight_session=session, status__in=("checked", "skipped")
+            flight_session=session, status__in=DONE_STATUSES
         ).values_list("checklist_item_id", flat=True)
     )
 
@@ -501,6 +502,7 @@ def plugin_state(request):
 
     newly_checked = []
     newly_skipped = []
+    newly_not_required = []
     watch = []
     gate_item_ = None  # set inside the procedure block; used below for idle watch logic
 
@@ -538,6 +540,7 @@ def plugin_state(request):
                 _remember_gate(session.pk, new_gate_pk)
                 if gate_item_ is not None:
                     rule = gate_item_.auto_check_rule
+                    na_rule = gate_item_.not_applicable_rule
                     entry = {
                         "ts": now.isoformat(),
                         "event": "gate_changed",
@@ -547,6 +550,9 @@ def plugin_state(request):
                     }
                     if rule is not None:
                         entry["conditions"] = collect_leaf_evaluations(rule, datarefs)
+                    if na_rule is not None:
+                        entry["not_applicable_rule"] = na_rule
+                        entry["not_applicable_conditions"] = collect_leaf_evaluations(na_rule, datarefs)
                     _session_log(session.pk, entry)
                 else:
                     _session_log(session.pk, {
@@ -557,16 +563,35 @@ def plugin_state(request):
 
             # Collect watch datarefs from all visible items with rules (not just
             # active ones) so the plugin keeps streaming them even when already done.
+            # Both the auto-check rule and the not-applicable companion are watched,
+            # so an "as required" item can resolve either way.
             for item in sequence:
                 if item.auto_check_rule is not None:
                     watch.extend(collect_datarefs(item.auto_check_rule))
+                if item.not_applicable_rule is not None:
+                    watch.extend(collect_datarefs(item.not_applicable_rule))
 
             for item in active_items:
-                if item.auto_check_rule is None:
-                    continue
+                # An "as required" item resolves one of two ways: its auto_check_rule
+                # fires (the action was performed → "checked"), or — only when that
+                # did not fire — its not_applicable_rule fires (conditions don't call
+                # for it → "not_required"). Both satisfy the gate; they differ only in
+                # how the row reads. auto_check always wins, so a switch left ON in dry
+                # air still shows as a genuine confirmation, not "not required".
+                checked_fires = (
+                    item.auto_check_rule is not None
+                    and evaluate_rule(item.auto_check_rule, datarefs)
+                )
+                na_fires = (
+                    not checked_fires
+                    and item.not_applicable_rule is not None
+                    and evaluate_rule(item.not_applicable_rule, datarefs)
+                )
 
-                if evaluate_rule(item.auto_check_rule, datarefs):
-                    watched_paths = collect_datarefs(item.auto_check_rule)
+                if checked_fires or na_fires:
+                    status = "checked" if checked_fires else "not_required"
+                    fired_rule = item.auto_check_rule if checked_fires else item.not_applicable_rule
+                    watched_paths = collect_datarefs(fired_rule)
                     watched_values = {p: datarefs.get(p, "<missing>") for p in watched_paths}
 
                     # For each unchecked optional before this item: check its own
@@ -628,20 +653,23 @@ def plugin_state(request):
                         flight_session=session,
                         checklist_item=item,
                         defaults={
-                            "status": "checked",
+                            "status": status,
                             "source": "auto",
                             "checked_at": now,
                         },
                     )
-                    newly_checked.append(item.pk)
+                    if checked_fires:
+                        newly_checked.append(item.pk)
+                    else:
+                        newly_not_required.append(item.pk)
                     done_ids.add(item.pk)
                     _session_log(session.pk, {
                         "ts": now.isoformat(),
-                        "event": "auto_checked",
+                        "event": "auto_checked" if checked_fires else "auto_not_required",
                         "item_id": item.pk,
                         "item": item.item,
                         "action": item.action_label,
-                        "rule": item.auto_check_rule,
+                        "rule": fired_rule,
                         "datarefs": watched_values,
                     })
 
@@ -677,6 +705,7 @@ def plugin_state(request):
         "status": "ok",
         "checked": newly_checked,
         "skipped": newly_skipped,
+        "not_required": newly_not_required,
         "watch": unique_watch,
     })
 
@@ -733,7 +762,7 @@ def plugin_report_miss(request):
     )
     done_ids = set(
         FlightItemState.objects.filter(
-            flight_session=session, status__in=("checked", "skipped")
+            flight_session=session, status__in=DONE_STATUSES
         ).values_list("checklist_item_id", flat=True)
     )
 

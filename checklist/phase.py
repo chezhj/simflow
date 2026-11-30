@@ -14,6 +14,12 @@ from .rules import evaluate_rule
 # Attribute pk marking an item as optional (non-blocking for the sequence gate).
 OPTIONAL_ATTR = 4
 
+# Statuses that count as "resolved" for the sequence gate: the pilot checked it,
+# it was skipped as a non-applicable optional, or it was determined not required
+# (an "as required" item whose not_applicable_rule fired). All three let the gate
+# advance; they differ only in how the row is shown.
+DONE_STATUSES = ("checked", "skipped", "not_required")
+
 
 def is_optional(item) -> bool:
     """True when the item carries the Optional attribute.
@@ -34,10 +40,10 @@ def active_attribute_ids(session) -> list[int]:
 
 
 def done_item_ids(session) -> set[int]:
-    """Items already resolved (checked or skipped) in this session."""
+    """Items already resolved (checked, skipped or not required) in this session."""
     return set(
         FlightItemState.objects.filter(
-            flight_session=session, status__in=("checked", "skipped")
+            flight_session=session, status__in=DONE_STATUSES
         ).values_list("checklist_item_id", flat=True)
     )
 

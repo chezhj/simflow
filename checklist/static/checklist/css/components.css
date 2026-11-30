@@ -622,6 +622,20 @@
   position: absolute;
 }
 
+.legend-box-not-required {
+  background: var(--color-card);
+  border: 2px solid var(--color-ink-muted);
+}
+
+.legend-box-not-required::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-ink);
+  position: absolute;
+}
+
 .legend-text {
   color: rgba(255, 255, 255, 0.55);
   font-size: 13px;

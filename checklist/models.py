@@ -180,7 +180,19 @@ class CheckItem(models.Model):
     auto_check_rule = models.JSONField(
         blank=True,
         null=True,
-        help_text="v2.0 auto-check rule (JSON). Do not modify dataref_expression.",
+        help_text="v2.0 auto-check rule (JSON). Fires when the action was actually "
+                  "performed (e.g. the switch is ON) → item shown as confirmed. "
+                  "Do not modify dataref_expression.",
+    )
+
+    not_applicable_rule = models.JSONField(
+        blank=True,
+        null=True,
+        help_text="Optional companion to auto_check_rule for 'as required' items. "
+                  "When auto_check_rule does NOT fire but this rule does (e.g. no "
+                  "icing conditions), the item resolves as 'not required' instead of "
+                  "'confirmed' — it still satisfies the sequence gate, but is shown "
+                  "with a distinct, neutral marker rather than reading as 'done/on'.",
     )
 
     def __str__(self) -> str:
@@ -427,6 +439,7 @@ class FlightItemState(models.Model):
     STATUS_CHOICES = [
         ("checked", "Checked"),
         ("skipped", "Skipped"),
+        ("not_required", "Not required"),
         ("pending", "Pending"),
     ]
     SOURCE_CHOICES = [
@@ -438,7 +451,7 @@ class FlightItemState(models.Model):
         FlightSession, on_delete=models.CASCADE, related_name="item_states"
     )
     checklist_item = models.ForeignKey("CheckItem", on_delete=models.CASCADE)
-    status = models.CharField(max_length=10, choices=STATUS_CHOICES)
+    status = models.CharField(max_length=15, choices=STATUS_CHOICES)
     source = models.CharField(
         max_length=10, choices=SOURCE_CHOICES, null=True, blank=True
     )
