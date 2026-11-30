@@ -5,9 +5,9 @@
     "fields": {
       "name": "Boeing 737-800",
       "icao_code": "B738",
-      "content_version": "1.6.1",
-      "release_notes": "- Flight phase: Approach also starts when the next waypoint is on the approach, and the distance fallback is now 10 nm",
-      "updated_at": "2026-11-24T20:45:02.903479Z",
+      "content_version": "1.6.3",
+      "release_notes": "- Before Takeoff opens a little sooner: the runway corridor reaches 300 m before the runway start (was 150 m) and the groundspeed limit is 7 m/s, about 14 kt (was 5 m/s, about 10 kt)",
+      "updated_at": "2026-11-27T20:36:50.088004Z",
       "phase_signals": {
         "ground_speed_kt": {
           "dataref": "sim/flightmodel/position/groundspeed",
@@ -59,7 +59,7 @@
             "ref_lon": "laminar/B738/fms/ref_runway_start_lon",
             "crs": "laminar/B738/fms/ref_runway_crs",
             "ahead_m": 4000,
-            "behind_m": 150,
+            "behind_m": 300,
             "half_width_m": 120
           }
         },
@@ -151,7 +151,7 @@
             "ref_lon": "laminar/B738/fms/ref_runway_start_lon",
             "crs": "laminar/B738/fms/ref_runway_crs",
             "ahead_m": 4000,
-            "behind_m": 150,
+            "behind_m": 300,
             "half_width_m": 120
           },
           {
@@ -162,7 +162,7 @@
           {
             "dataref": "sim/flightmodel/position/groundspeed",
             "op": "lt",
-            "value": 5
+            "value": 7
           }
         ]
       },
@@ -275,11 +275,6 @@
             "dataref": "laminar/b738/fmodpack/flightphase_landed",
             "op": "eq",
             "value": 0
-          },
-          {
-            "dataref": "laminar/B738/autobrake/autobrake_pos",
-            "op": "lt",
-            "value": 2
           }
         ]
       },

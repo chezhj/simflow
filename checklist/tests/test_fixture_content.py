@@ -14,6 +14,7 @@ from pathlib import Path
 from django.test import SimpleTestCase
 
 from checklist.rules import evaluate_rule
+from checklist.tests.test_rules import _corridor_state
 
 FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "checklist_content.json"
 CONTENT = json.loads(FIXTURE.read_text(encoding="utf-8"))
@@ -269,6 +270,96 @@ class TestLandingSpeedBrakesArmed(SimpleTestCase):
         rule = _item(398)["auto_check_rule"]
         self.assertTrue(evaluate_rule(rule, {self.SPEEDBRAKE: -0.5}))
         self.assertFalse(evaluate_rule(rule, {self.SPEEDBRAKE: 0}))
+
+
+def _procedure(pk):
+    return next(
+        o["fields"] for o in CONTENT
+        if o["model"] == "checklist.procedure" and o["pk"] == pk
+    )
+
+
+class TestDescentProcedureRule(SimpleTestCase):
+    """The Descent Procedure opens once, at the first top of descent.
+
+    The one-shot guard is the flightphase_cruise gate. The autobrake used to be a
+    second guard, but it hid the procedure whenever the crew armed the autobrake
+    before top of descent, so it must not come back."""
+
+    CRUISE = "laminar/b738/fmodpack/flightphase_cruise"
+    TD_DIST = "laminar/B738/fms/vnav_td_dist"
+    AGL = "sim/flightmodel/position/y_agl"
+    LANDED = "laminar/b738/fmodpack/flightphase_landed"
+    AUTOBRAKE = "laminar/B738/autobrake/autobrake_pos"
+
+    def setUp(self):
+        self.rule = _procedure(11)["show_rule"]
+        # Cruise snapshot 42 nm from TOD.
+        self.cruise = {
+            self.CRUISE: 1, self.TD_DIST: 42, self.AGL: 11000, self.LANDED: 0,
+        }
+
+    def test_fires_in_cruise_before_tod(self):
+        self.assertTrue(evaluate_rule(self.rule, self.cruise))
+
+    def test_fires_whatever_the_autobrake_selector_says(self):
+        # 0 RTO, 1 OFF, 2-5 armed (1 / 2 / 3 / MAX).
+        for pos in (0, 1, 2, 3, 4, 5):
+            with self.subTest(autobrake_pos=pos):
+                state = {**self.cruise, self.AUTOBRAKE: pos}
+                self.assertTrue(evaluate_rule(self.rule, state))
+
+    def test_does_not_read_the_autobrake(self):
+        found = []
+        _paths(self.rule, found)
+        self.assertNotIn(self.AUTOBRAKE, found)
+
+    def test_out_of_cruise_does_not_fire(self):
+        # Stepped descent: the phase has left cruise.
+        state = {**self.cruise, self.CRUISE: 0}
+        self.assertFalse(evaluate_rule(self.rule, state))
+
+    def test_tod_too_far_does_not_fire(self):
+        state = {**self.cruise, self.TD_DIST: 75}
+        self.assertFalse(evaluate_rule(self.rule, state))
+
+    def test_landed_does_not_fire(self):
+        state = {**self.cruise, self.LANDED: 1}
+        self.assertFalse(evaluate_rule(self.rule, state))
+
+
+class TestBeforeTakeoffRule(SimpleTestCase):
+    """Before Takeoff opens at hold short or while lining up, slowly and on the
+    ground. The numbers are content decisions (docs/CORRIDOR_OPERATOR_SPEC.md
+    section 4.1); these pin what ships."""
+
+    AGL = "sim/flightmodel/position/y_agl"
+    GS = "sim/flightmodel/position/groundspeed"
+
+    def setUp(self):
+        self.rule = _procedure(5)["show_rule"]
+
+    def _state(self, along_m, cross_m=0, gs=0.0, agl=0.0):
+        # _corridor_state takes north/east and the course is 087 magnetic, true 090,
+        # so the runway runs east: east is along, north is across.
+        return _corridor_state(cross_m, along_m, **{self.GS: gs, self.AGL: agl})
+
+    def test_fires_lined_up_and_stopped(self):
+        self.assertTrue(evaluate_rule(self.rule, self._state(500)))
+
+    def test_opens_300_m_before_the_runway_start(self):
+        self.assertTrue(evaluate_rule(self.rule, self._state(-280)))
+        self.assertFalse(evaluate_rule(self.rule, self._state(-320)))
+
+    def test_speed_limit_is_7_m_s(self):
+        self.assertTrue(evaluate_rule(self.rule, self._state(500, gs=6.9)))
+        self.assertFalse(evaluate_rule(self.rule, self._state(500, gs=7.1)))
+
+    def test_does_not_refire_in_the_air(self):
+        self.assertFalse(evaluate_rule(self.rule, self._state(500, agl=30)))
+
+    def test_parallel_taxiway_stays_outside(self):
+        self.assertFalse(evaluate_rule(self.rule, self._state(500, cross_m=180)))
 
 
 class TestProcedureCategories(SimpleTestCase):
