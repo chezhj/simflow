@@ -195,10 +195,11 @@
     var escHtml = SimFlow.escHtml;
 
     var totalItems       = document.querySelectorAll('.ci:not([data-warn])').length;
-    var checkedCount     = document.querySelectorAll('.ci-manual:not([data-warn]), .ci-auto:not([data-warn]), .ci-skipped:not([data-warn])').length;
+    var checkedCount     = document.querySelectorAll('.ci-manual:not([data-warn]), .ci-auto:not([data-warn]), .ci-skipped:not([data-warn]), .ci-not-required:not([data-warn])').length;
     var autoCount        = document.querySelectorAll('.ci-auto:not([data-warn])').length;
     var manualCount      = document.querySelectorAll('.ci-manual:not([data-warn])').length;
     var skippedCount     = document.querySelectorAll('.ci-skipped:not([data-warn])').length;
+    var notRequiredCount = document.querySelectorAll('.ci-not-required:not([data-warn])').length;
     var hasCheckedThisVisit        = false; /* true only after an item is checked this visit */
     var autoContinue            = {{ procedure.auto_continue|lower }};
     var isConditionalProcedure  = {% if procedure.show_rule %}true{% else %}false{% endif %};
@@ -359,7 +360,7 @@
                 manualCount  += 1;
                 updateProgress();
             });
-        } else if (!row.classList.contains('ci-auto') && !row.classList.contains('ci-skipped')) {
+        } else if (!row.classList.contains('ci-auto') && !row.classList.contains('ci-skipped') && !row.classList.contains('ci-not-required')) {
             row.classList.add('ci-manual');
             box.innerHTML = TICK_SVG;
             checkedCount += 1;
@@ -375,7 +376,7 @@
                 updateProgress();
             });
         }
-        // ci-auto: no action — auto state cleared only by session reset (Phase 2)
+        // ci-auto / ci-not-required: no action — sim-driven state, cleared only by session reset
     }
 
     /* ── Debug: render rule evaluation state in the info panel ── */
@@ -620,9 +621,9 @@
             return;
         }
 
-        var alreadyCounted = row.classList.contains('ci-manual') || row.classList.contains('ci-auto') || row.classList.contains('ci-skipped');
+        var alreadyCounted = row.classList.contains('ci-manual') || row.classList.contains('ci-auto') || row.classList.contains('ci-skipped') || row.classList.contains('ci-not-required');
 
-        row.classList.remove('ci-manual', 'ci-auto', 'ci-skipped');
+        row.classList.remove('ci-manual', 'ci-auto', 'ci-skipped', 'ci-not-required');
         var box = row.querySelector('.check-box');
         box.innerHTML = '';
 
@@ -632,6 +633,9 @@
         } else if (source === 'SKIPPED') {
             row.classList.add('ci-skipped');
             /* em-dash rendered by states.css ::after */
+        } else if (source === 'NOT_REQUIRED') {
+            row.classList.add('ci-not-required');
+            /* black dot rendered by states.css ::after */
         } else {
             row.classList.add('ci-auto');
             /* dot rendered by states.css ::after */
@@ -642,7 +646,8 @@
             if (source === 'AUTO') { autoCount += 1; }
             else if (source === 'MANUAL') { manualCount += 1; }
             else if (source === 'SKIPPED') { skippedCount += 1; }
-            if (source !== 'SKIPPED') { hasCheckedThisVisit = true; }
+            else if (source === 'NOT_REQUIRED') { notRequiredCount += 1; }
+            if (source !== 'SKIPPED' && source !== 'NOT_REQUIRED') { hasCheckedThisVisit = true; }
             updateProgress();
             scrollToFirstUncheckedAfter(row);
         }

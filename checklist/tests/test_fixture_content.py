@@ -82,7 +82,13 @@ class TestDatarefPaths(SimpleTestCase):
 
 
 class TestZeroToTenAntiIce(SimpleTestCase):
-    """Before Taxi 274/275: anti-ice ON only with visible moisture."""
+    """Before Taxi 274/275: anti-ice is an "as required" item.
+
+    auto_check_rule confirms only when the switch(es) are actually ON;
+    not_applicable_rule resolves the item as "not required" when there is no
+    visible moisture. The two are deliberately separate, so a dry-air pass reads
+    as "not required" rather than "confirmed / on".
+    """
 
     def state(self, moisture=None, **switches):
         state = {ENG1: 0, ENG2: 0, WING: 0, **switches}
@@ -98,31 +104,45 @@ class TestZeroToTenAntiIce(SimpleTestCase):
         for pk in (274, 275):
             self.assertEqual(_item(pk)["attributes"], [ZERO_TO_TEN])
 
-    def test_dry_continues_without_the_switches(self):
+    def test_dry_is_not_required_not_confirmed(self):
+        # No moisture, switches off: the action rule does NOT fire (nothing was
+        # done), but the not-applicable rule does — the item resolves as "not
+        # required", never as "confirmed".
         for pk in (274, 275):
-            rule = _item(pk)["auto_check_rule"]
-            self.assertTrue(evaluate_rule(rule, self.state(moisture=0.0)))
-            self.assertTrue(evaluate_rule(rule, self.state(moisture=0.1)))
+            check = _item(pk)["auto_check_rule"]
+            na = _item(pk)["not_applicable_rule"]
+            for moisture in (0.0, 0.1):
+                self.assertFalse(evaluate_rule(check, self.state(moisture=moisture)))
+                self.assertTrue(evaluate_rule(na, self.state(moisture=moisture)))
 
     def test_visible_moisture_waits_for_the_switches(self):
+        # Moisture present, switches off: neither rule fires, so the item blocks.
         for pk in (274, 275):
-            rule = _item(pk)["auto_check_rule"]
-            self.assertFalse(evaluate_rule(rule, self.state(moisture=0.4)))
+            check = _item(pk)["auto_check_rule"]
+            na = _item(pk)["not_applicable_rule"]
+            self.assertFalse(evaluate_rule(check, self.state(moisture=0.4)))
+            self.assertFalse(evaluate_rule(na, self.state(moisture=0.4)))
 
-    def test_visible_moisture_with_switches_on_continues(self):
+    def test_switches_on_confirm_regardless_of_moisture(self):
         engine = _item(274)["auto_check_rule"]
         wing = _item(275)["auto_check_rule"]
         self.assertTrue(evaluate_rule(engine, self.state(0.4, **{ENG1: 1, ENG2: 1})))
         self.assertTrue(evaluate_rule(wing, self.state(0.4, **{WING: 1})))
+        # ON in dry air still reads as a genuine confirmation, not "not required".
+        self.assertTrue(evaluate_rule(engine, self.state(0.0, **{ENG1: 1, ENG2: 1})))
+        self.assertTrue(evaluate_rule(wing, self.state(0.0, **{WING: 1})))
 
-    def test_one_engine_on_is_not_enough_in_moisture(self):
-        rule = _item(274)["auto_check_rule"]
-        self.assertFalse(evaluate_rule(rule, self.state(0.4, **{ENG1: 1})))
+    def test_one_engine_on_is_not_enough(self):
+        check = _item(274)["auto_check_rule"]
+        self.assertFalse(evaluate_rule(check, self.state(0.4, **{ENG1: 1})))
+        self.assertFalse(evaluate_rule(check, self.state(0.0, **{ENG1: 1})))
 
-    def test_missing_moisture_data_does_not_auto_continue(self):
+    def test_missing_moisture_data_is_not_not_required(self):
+        # not_applicable must not fire on absent data (a missing dataref evaluates
+        # False), so the item is not silently resolved when the plan has no weather.
         for pk in (274, 275):
-            rule = _item(pk)["auto_check_rule"]
-            self.assertFalse(evaluate_rule(rule, self.state(moisture=None)))
+            na = _item(pk)["not_applicable_rule"]
+            self.assertFalse(evaluate_rule(na, self.state(moisture=None)))
 
 
 class TestAntiIceNormalAntiIce(SimpleTestCase):

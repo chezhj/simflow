@@ -104,6 +104,44 @@
 }
 
 
+/* ── Checklist item: not required ───────────────────────────────────
+   An "as required" item (e.g. anti-ice) whose conditions don't call for it.
+   Sim-confirmed like ci-auto, but deliberately NOT teal/green: a neutral box
+   with a black dot, so it never reads as "the switch is ON". */
+
+.ci.ci-not-required {
+  background: var(--color-bg);
+  border-color: var(--color-border);
+  /* No teal background and no left border — resolved, but not an active "on" */
+}
+
+.ci.ci-not-required .check-box {
+  background: var(--color-card);
+  border-color: var(--color-ink-muted);
+}
+
+/* Black dot (vs ci-auto's teal box + white dot): confirmed by the sim, but
+   as "not needed" rather than performed. */
+.ci.ci-not-required .check-box::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-ink);
+  position: absolute;
+}
+
+.ci.ci-not-required .ci-name {
+  color: var(--color-ink-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--color-ink-faint);
+}
+
+.ci.ci-not-required .ci-setting {
+  color: var(--color-ink-faint);
+}
+
+
 /* ── Checklist item: skipped (optional item auto-skipped by gate) ── */
 
 .ci.ci-skipped {

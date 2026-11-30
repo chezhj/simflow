@@ -625,3 +625,73 @@ class TestWindLoadItem(_Base):
         resp = self._poll(**{self.LIGHT: 0, "x/perf_init_page": 1})
         self.assertIn(self.perf.pk, resp["checked"])
         self.assertIn(self.wind.pk, resp["skipped"])
+
+
+class TestPluginStateNotRequired(_Base):
+    """auto_check_rule vs not_applicable_rule ("as required" items, e.g. anti-ice).
+
+    An item with both rules resolves as "checked" when the action rule fires, or
+    as "not_required" when only the not-applicable rule fires. The latter still
+    satisfies the gate but is a distinct status so the row can read "not required"
+    instead of "confirmed / on".
+    """
+
+    SWITCH = "laminar/B738/ice/wing_heat_pos"
+    MOISTURE = "sim/weather/aircraft/precipitation_on_aircraft_ratio"
+    CHECK_RULE = {"dataref": SWITCH, "op": "eq", "value": 1}
+    NA_RULE = {"dataref": MOISTURE, "op": "lte", "value": 0.1}
+
+    def _item(self):
+        return CheckItemFactory(
+            procedure=self.procedure, step=1,
+            auto_check_rule=self.CHECK_RULE, not_applicable_rule=self.NA_RULE,
+        )
+
+    def test_dry_resolves_as_not_required(self):
+        item = self._item()
+        resp = _post(
+            self.client,
+            {"session_id": self.session.pk, "datarefs": {self.SWITCH: 0, self.MOISTURE: 0.05}},
+            key=self.raw_key,
+        ).json()
+        self.assertIn(item.pk, resp["not_required"])
+        self.assertNotIn(item.pk, resp["checked"])
+        state = FlightItemState.objects.get(flight_session=self.session, checklist_item=item)
+        self.assertEqual(state.status, "not_required")
+        self.assertEqual(state.source, "auto")
+        self.assertIsNotNone(state.checked_at)
+
+    def test_switch_on_wins_over_not_applicable(self):
+        # Switch ON in dry air: both rules would pass, but the action rule wins so
+        # the row reads as a genuine confirmation, not "not required".
+        item = self._item()
+        resp = _post(
+            self.client,
+            {"session_id": self.session.pk, "datarefs": {self.SWITCH: 1, self.MOISTURE: 0.05}},
+            key=self.raw_key,
+        ).json()
+        self.assertIn(item.pk, resp["checked"])
+        self.assertNotIn(item.pk, resp["not_required"])
+        state = FlightItemState.objects.get(flight_session=self.session, checklist_item=item)
+        self.assertEqual(state.status, "checked")
+
+    def test_moisture_and_switch_off_blocks(self):
+        # Icing conditions, switch still off: neither rule fires, so the item is
+        # left unresolved and keeps blocking the gate.
+        item = self._item()
+        resp = _post(
+            self.client,
+            {"session_id": self.session.pk, "datarefs": {self.SWITCH: 0, self.MOISTURE: 0.4}},
+            key=self.raw_key,
+        ).json()
+        self.assertNotIn(item.pk, resp["checked"])
+        self.assertNotIn(item.pk, resp["not_required"])
+        self.assertFalse(
+            FlightItemState.objects.filter(flight_session=self.session, checklist_item=item).exists()
+        )
+
+    def test_not_applicable_datarefs_are_in_watch(self):
+        self._item()
+        resp = _post(self.client, self._valid_body(), key=self.raw_key).json()
+        self.assertIn(self.MOISTURE, resp["watch"])
+        self.assertIn(self.SWITCH, resp["watch"])

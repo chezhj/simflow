@@ -5,8 +5,8 @@
     "fields": {
       "name": "Boeing 737-800",
       "icao_code": "B738",
-      "content_version": "1.6.3",
-      "release_notes": "- Before Takeoff opens a little sooner: the runway corridor reaches 300 m before the runway start (was 150 m) and the groundspeed limit is 7 m/s, about 14 kt (was 5 m/s, about 10 kt)",
+      "content_version": "1.7.0",
+      "release_notes": "- Engine and Wing Anti Ice now distinguish \"confirmed\" from \"not required\": the item auto-confirms (teal) only when the anti-ice is actually ON, and when there is no icing condition it resolves as \"not required\" (neutral black dot) instead of reading as done/on",
       "updated_at": "2026-11-27T20:36:50.088004Z",
       "phase_signals": {
         "ground_speed_kt": {
@@ -6816,27 +6816,23 @@
       "dataref_expression": "(laminar/B738/ice/eng1_heat_pos:1)&&(laminar/B738/ice/eng2_heat_pos:1)",
       "role": "PM",
       "auto_check_rule": {
-        "any": [
+        "all": [
           {
-            "all": [
-              {
-                "dataref": "laminar/B738/ice/eng1_heat_pos",
-                "op": "eq",
-                "value": 1
-              },
-              {
-                "dataref": "laminar/B738/ice/eng2_heat_pos",
-                "op": "eq",
-                "value": 1
-              }
-            ]
+            "dataref": "laminar/B738/ice/eng1_heat_pos",
+            "op": "eq",
+            "value": 1
           },
           {
-            "dataref": "sim/weather/aircraft/precipitation_on_aircraft_ratio",
-            "op": "lte",
-            "value": 0.1
+            "dataref": "laminar/B738/ice/eng2_heat_pos",
+            "op": "eq",
+            "value": 1
           }
         ]
+      },
+      "not_applicable_rule": {
+        "dataref": "sim/weather/aircraft/precipitation_on_aircraft_ratio",
+        "op": "lte",
+        "value": 0.1
       },
       "attributes": [
         9
@@ -6855,18 +6851,14 @@
       "dataref_expression": "(laminar/B738/ice/wing_heat_pos:1)",
       "role": "PM",
       "auto_check_rule": {
-        "any": [
-          {
-            "dataref": "laminar/B738/ice/wing_heat_pos",
-            "op": "eq",
-            "value": 1
-          },
-          {
-            "dataref": "sim/weather/aircraft/precipitation_on_aircraft_ratio",
-            "op": "lte",
-            "value": 0.1
-          }
-        ]
+        "dataref": "laminar/B738/ice/wing_heat_pos",
+        "op": "eq",
+        "value": 1
+      },
+      "not_applicable_rule": {
+        "dataref": "sim/weather/aircraft/precipitation_on_aircraft_ratio",
+        "op": "lte",
+        "value": 0.1
       },
       "attributes": [
         9
