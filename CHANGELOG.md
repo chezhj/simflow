@@ -1,3 +1,14 @@
+## v2.14.0 (2026-11-30)
+
+### Feat
+
+- **checklist**: distinguish not-required anti-ice from confirmed (#72)
+
+### Fix
+
+- **picker**: situational detour no longer greys the whole flow (#73)
+- **content**: descent ignores autobrake, before takeoff opens sooner (#70)
+
 ## v2.13.0 (2026-11-24)
 
 ### Feat
