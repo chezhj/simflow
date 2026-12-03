@@ -1,3 +1,9 @@
+## v2.14.1 (2026-12-03)
+
+### Fix
+
+- **idle**: grey out finished procedures in the sidebar (#75)
+
 ## v2.14.0 (2026-11-30)
 
 ### Feat
