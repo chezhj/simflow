@@ -990,6 +990,45 @@ class TestIdleFirstOpenProcedure(ViewTestCase):
         self._state(self.item_a)
         self.assertEqual(self._idle()["scroll_target_slug"], "idle-b")
 
+    def _sidebar_classes(self):
+        """slug -> set of CSS classes on the rendered sidebar items."""
+        import re
+        response = idle_view(self.request)
+        response.render()
+        html = response.content.decode()
+        result = {}
+        for m in re.finditer(r'<a class="proc-sidebar-item([^"]*)"\s+href="/([^"/]+)', html):
+            result[m.group(2)] = set(m.group(1).split())
+        return result
+
+    def test_sidebar_greys_procedures_before_the_next_one(self):
+        """Idle fades finished procedures like the procedure page does."""
+        self._state(self.item_a)
+        classes = self._sidebar_classes()
+        self.assertIn("done", classes["idle-a"])
+        self.assertNotIn("done", classes["idle-b"])
+        self.assertNotIn("done", classes["idle-c"])
+
+    def test_sidebar_has_nothing_greyed_before_progress(self):
+        classes = self._sidebar_classes()
+        self.assertTrue(all("done" not in c for c in classes.values()))
+
+    def test_sidebar_detour_does_not_grey_the_whole_flow(self):
+        """Out-of-flow procedures must not move the watermark on idle either."""
+        cond = self.Procedure.objects.create(
+            title="Cond", step=50, slug="idle-wp", sop=self.sop,
+            show_rule={"dataref": "x", "op": "eq", "value": 1},
+            category=self.Procedure.SITUATIONAL,
+        )
+        CheckItemFactory(procedure=cond)
+        self._state(self.item_a)
+        self.flight.active_phase = cond.slug
+        self.flight.save(update_fields=["active_phase"])
+        classes = self._sidebar_classes()
+        self.assertIn("done", classes["idle-a"])
+        self.assertNotIn("done", classes["idle-b"])
+        self.assertNotIn("done", classes["idle-wp"])
+
     def test_rendered_page_has_no_duplicate_button_for_conditional_next(self):
         cruise, _ = self._conditional(15, "idle-cruise")
         self._state(self.item_a)

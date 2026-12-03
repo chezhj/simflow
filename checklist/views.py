@@ -1102,6 +1102,9 @@ def idle_view(request):
     context = {
         "live_values": live_values,
         "all_procedures": all_procedures,
+        # Same "done" watermark as the procedure page: sidebar items below the
+        # first open procedure fade out.
+        "picker_step": next_step,
         "procedure_groups": _build_procedure_groups(
             all_procedures, current_step=next_step
         ),
