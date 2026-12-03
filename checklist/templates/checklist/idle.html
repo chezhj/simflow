@@ -53,7 +53,7 @@
                     </button>
                     <div class="proc-group-body">
                         {% for proc in group.procedures %}
-                            <a class="proc-sidebar-item js-nav-btn"
+                            <a class="proc-sidebar-item js-nav-btn{% if proc.step < picker_step %} done{% endif %}"
                                href="{% url 'checklist:detail' proc.slug %}"
                                {% if proc.slug == scroll_target_slug %}data-scroll-target{% endif %}
                                {% if proc.show_rule %}data-conditional-slug="{{ proc.slug }}"{% endif %}>
