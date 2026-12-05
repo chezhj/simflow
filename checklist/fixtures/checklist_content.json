@@ -5,8 +5,8 @@
     "fields": {
       "name": "Boeing 737-800",
       "icao_code": "B738",
-      "content_version": "1.7.0",
-      "release_notes": "- Engine and Wing Anti Ice now distinguish \"confirmed\" from \"not required\": the item auto-confirms (teal) only when the anti-ice is actually ON, and when there is no icing condition it resolves as \"not required\" (neutral black dot) instead of reading as done/on",
+      "content_version": "1.7.1",
+      "release_notes": "- Flight Deck Preparation: the item before Start Flight Leg is now the No Smoking Sign (Auto or On, which lets ground services start boarding) instead of the Seatbelt Signs",
       "updated_at": "2026-11-27T20:36:50.088004Z",
       "phase_signals": {
         "ground_speed_kt": {
@@ -4426,15 +4426,15 @@
     "model": "checklist.checkitem",
     "pk": 397,
     "fields": {
-      "item": "Seatbelt Signs",
+      "item": "No Smoking Sign",
       "procedure": 8,
       "step": 24,
-      "setting": "Auto or On",
+      "setting": "Auto or On - allows ground services to start boarding",
       "action_label": "SET",
-      "dataref_expression": "(laminar/B738/toggle_switch/seatbelt_sign_pos:>0)",
+      "dataref_expression": "(laminar/B738/toggle_switch/no_smoking_pos:>0)",
       "role": "FO",
       "auto_check_rule": {
-        "dataref": "laminar/B738/toggle_switch/seatbelt_sign_pos",
+        "dataref": "laminar/B738/toggle_switch/no_smoking_pos",
         "op": "gte",
         "value": 1
       },
