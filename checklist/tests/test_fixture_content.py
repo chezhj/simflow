@@ -214,16 +214,21 @@ class TestAfterLandingShutdown(SimpleTestCase):
             self.assertFalse(evaluate_rule(item["auto_check_rule"], {dataref: 1}))
 
 
-class TestSeatbeltBeforeStartFlightLeg(SimpleTestCase):
-    """Flight Deck Preparation 397: the Zibo only starts the leg with the sign on (#57)."""
+class TestNoSmokingBeforeStartFlightLeg(SimpleTestCase):
+    """Flight Deck Preparation 397: the Zibo only starts the leg with the no smoking sign on (#57)."""
 
-    SEATBELT_SIGN = "laminar/B738/toggle_switch/seatbelt_sign_pos"
+    NO_SMOKING_SIGN = "laminar/B738/toggle_switch/no_smoking_pos"
     START_FLIGHT_LEG = 160
 
     def test_item_sits_directly_before_start_flight_leg(self):
-        seatbelt, start = _item(397), _item(self.START_FLIGHT_LEG)
-        self.assertEqual(seatbelt["procedure"], start["procedure"])
-        self.assertEqual(seatbelt["step"] + 1, start["step"])
+        no_smoking, start = _item(397), _item(self.START_FLIGHT_LEG)
+        self.assertEqual(no_smoking["procedure"], start["procedure"])
+        self.assertEqual(no_smoking["step"] + 1, start["step"])
+
+    def test_item_is_the_no_smoking_sign_and_says_why(self):
+        item = _item(397)
+        self.assertEqual(item["item"], "No Smoking Sign")
+        self.assertIn("ground services", item["setting"])
 
     def test_item_is_optional_like_the_ground_services_it_supports(self):
         self.assertEqual(_item(397)["attributes"], [OPTIONAL])
@@ -232,9 +237,9 @@ class TestSeatbeltBeforeStartFlightLeg(SimpleTestCase):
 
     def test_auto_and_on_count_as_done_off_does_not(self):
         rule = _item(397)["auto_check_rule"]
-        self.assertFalse(evaluate_rule(rule, {self.SEATBELT_SIGN: 0}))
-        self.assertTrue(evaluate_rule(rule, {self.SEATBELT_SIGN: 1}))
-        self.assertTrue(evaluate_rule(rule, {self.SEATBELT_SIGN: 2}))
+        self.assertFalse(evaluate_rule(rule, {self.NO_SMOKING_SIGN: 0}))
+        self.assertTrue(evaluate_rule(rule, {self.NO_SMOKING_SIGN: 1}))
+        self.assertTrue(evaluate_rule(rule, {self.NO_SMOKING_SIGN: 2}))
 
 
 class TestSecuringRules(SimpleTestCase):
