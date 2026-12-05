@@ -1,3 +1,9 @@
+## v2.14.2 (2026-12-05)
+
+### Fix
+
+- **content**: use the no smoking sign before start flight leg (#76)
+
 ## v2.14.1 (2026-12-03)
 
 ### Fix
