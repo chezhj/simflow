@@ -5,8 +5,8 @@
     "fields": {
       "name": "Boeing 737-800",
       "icao_code": "B738",
-      "content_version": "1.8.1",
-      "release_notes": "- Preflight: Landing ALT now says to set the arrival airport altitude (it said departure)\n- Start Sim: new last item, X-Plane. It checks itself off as soon as the SimFlow plugin is connected",
+      "content_version": "1.8.2",
+      "release_notes": "- Approach Procedure: opens by itself when the FMC route distance to the destination drops below 15 nm (airborne, not landed)\n- Preflight: Landing ALT now says to set the arrival airport altitude (it said departure)\n- Start Sim: new last item, X-Plane. It checks itself off as soon as the SimFlow plugin is connected",
       "updated_at": "2026-12-06T12:00:00.000000Z",
       "phase_signals": {
         "ground_speed_kt": {
@@ -7669,7 +7669,30 @@
       "slug": "approach-procedure",
       "show_expression": "",
       "auto_continue": false,
-      "show_rule": null,
+      "show_rule": {
+        "all": [
+          {
+            "dataref": "laminar/B738/fms/dist_to_dest",
+            "op": "gt",
+            "value": 0
+          },
+          {
+            "dataref": "laminar/B738/fms/dist_to_dest",
+            "op": "lt",
+            "value": 15
+          },
+          {
+            "dataref": "sim/flightmodel/position/y_agl",
+            "op": "gt",
+            "value": 50
+          },
+          {
+            "dataref": "laminar/b738/fmodpack/flightphase_landed",
+            "op": "eq",
+            "value": 0
+          }
+        ]
+      },
       "category": "normal",
       "sop": 1
     }
