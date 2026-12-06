@@ -1,3 +1,9 @@
+## v2.15.0 (2026-12-06)
+
+### Feat
+
+- **content**: auto-open approach, add x-plane start item (#77)
+
 ## v2.14.2 (2026-12-05)
 
 ### Fix
