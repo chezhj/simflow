@@ -395,7 +395,8 @@ class TestProcedureCategories(SimpleTestCase):
     OUT_OF_FLOW = {"go-around", "cruise-procedure-waypoint-reached"}
     RULE_TRIGGERED_FLOW = {
         "before-takeoff-procedure", "precruise-procedure", "cruise-entry",
-        "descent-procedure", "descent-10k", "after-landing-procedure",
+        "descent-procedure", "descent-10k", "approach-procedure",
+        "after-landing-procedure",
     }
 
     def _procedures(self):
@@ -418,3 +419,58 @@ class TestProcedureCategories(SimpleTestCase):
         for slug in self.RULE_TRIGGERED_FLOW:
             self.assertIsNotNone(procs[slug]["show_rule"], slug)
             self.assertEqual(procs[slug]["category"], "normal", slug)
+
+
+class TestApproachProcedureTrigger(SimpleTestCase):
+    """Approach opens on FMC route distance, so an arc counts down like any leg."""
+
+    DIST = "laminar/B738/fms/dist_to_dest"
+
+    def _rule(self):
+        return next(
+            o["fields"]["show_rule"] for o in CONTENT
+            if o["model"] == "checklist.procedure"
+            and o["fields"]["slug"] == "approach-procedure"
+        )
+
+    def _state(self, **over):
+        state = {
+            self.DIST: 14.0,
+            "sim/flightmodel/position/y_agl": 3000,
+            "laminar/b738/fmodpack/flightphase_landed": 0,
+        }
+        state.update(over)
+        return state
+
+    def test_continues_to_the_landing_checklist(self):
+        procs = {
+            o["fields"]["slug"]: o["fields"]
+            for o in CONTENT if o["model"] == "checklist.procedure"
+        }
+        self.assertTrue(procs["approach-procedure"]["auto_continue"])
+        later = [f for f in procs.values()
+                 if f["category"] == "normal" and f["step"] > procs["approach-procedure"]["step"]]
+        self.assertEqual(min(later, key=lambda f: f["step"])["slug"], "landing-checklist")
+
+    def test_fires_inside_15_nm_while_airborne(self):
+        self.assertTrue(evaluate_rule(self._rule(), self._state()))
+
+    def test_waits_outside_15_nm(self):
+        self.assertFalse(evaluate_rule(self._rule(), self._state(**{self.DIST: 16.0})))
+
+    def test_zero_distance_means_no_route_not_arrived(self):
+        self.assertFalse(evaluate_rule(self._rule(), self._state(**{self.DIST: 0})))
+
+    def test_does_not_fire_on_the_ground(self):
+        self.assertFalse(evaluate_rule(
+            self._rule(), self._state(**{"sim/flightmodel/position/y_agl": 0})))
+
+    def test_does_not_fire_once_landed(self):
+        self.assertFalse(evaluate_rule(
+            self._rule(),
+            self._state(**{"laminar/b738/fmodpack/flightphase_landed": 1})))
+
+    def test_missing_distance_does_not_fire(self):
+        state = self._state()
+        del state[self.DIST]
+        self.assertFalse(evaluate_rule(self._rule(), state))

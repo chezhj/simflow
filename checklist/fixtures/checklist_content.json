@@ -5,9 +5,9 @@
     "fields": {
       "name": "Boeing 737-800",
       "icao_code": "B738",
-      "content_version": "1.7.1",
-      "release_notes": "- Flight Deck Preparation: the item before Start Flight Leg is now the No Smoking Sign (Auto or On, which lets ground services start boarding) instead of the Seatbelt Signs",
-      "updated_at": "2026-11-27T20:36:50.088004Z",
+      "content_version": "1.8.3",
+      "release_notes": "- Approach Procedure: opens by itself when the FMC route distance to the destination drops below 15 nm (airborne, not landed), and moves on to the Landing Checklist when finished\n- Preflight: Landing ALT now says to set the arrival airport altitude (it said departure)\n- Start Sim: new last item, X-Plane. It checks itself off as soon as the SimFlow plugin is connected",
+      "updated_at": "2026-12-06T12:00:00.000000Z",
       "phase_signals": {
         "ground_speed_kt": {
           "dataref": "sim/flightmodel/position/groundspeed",
@@ -1909,7 +1909,7 @@
       "item": "Landing ALT",
       "procedure": 2,
       "step": 46,
-      "setting": "set on dep airport ALT",
+      "setting": "set on arr airport ALT",
       "action_label": "SET",
       "dataref_expression": "",
       "role": "FO",
@@ -5296,6 +5296,25 @@
   },
   {
     "model": "checklist.checkitem",
+    "pk": 399,
+    "fields": {
+      "item": "X-Plane",
+      "procedure": 12,
+      "step": 7,
+      "setting": "Start (plugin connected)",
+      "action_label": "STARTED",
+      "dataref_expression": "",
+      "role": "",
+      "auto_check_rule": {
+        "dataref": "sim/time/total_running_time_sec",
+        "op": "gt",
+        "value": 0
+      },
+      "attributes": []
+    }
+  },
+  {
+    "model": "checklist.checkitem",
     "pk": 204,
     "fields": {
       "item": "Verify LEGS page",
@@ -7649,8 +7668,31 @@
       "step": 28,
       "slug": "approach-procedure",
       "show_expression": "",
-      "auto_continue": false,
-      "show_rule": null,
+      "auto_continue": true,
+      "show_rule": {
+        "all": [
+          {
+            "dataref": "laminar/B738/fms/dist_to_dest",
+            "op": "gt",
+            "value": 0
+          },
+          {
+            "dataref": "laminar/B738/fms/dist_to_dest",
+            "op": "lt",
+            "value": 15
+          },
+          {
+            "dataref": "sim/flightmodel/position/y_agl",
+            "op": "gt",
+            "value": 50
+          },
+          {
+            "dataref": "laminar/b738/fmodpack/flightphase_landed",
+            "op": "eq",
+            "value": 0
+          }
+        ]
+      },
       "category": "normal",
       "sop": 1
     }
