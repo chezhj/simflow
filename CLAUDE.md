@@ -8,6 +8,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Dependencies are managed with Poetry** (`pyproject.toml` / `poetry.lock`; `poetry.toml` creates the venv in-project at `.venv/`). Poetry is available in the cloud container. If `django` or another import is missing, run `poetry install` and use `poetry run …` — do not build an ad-hoc virtualenv or `pip install` from a requirements file (`requirements*.txt` are untracked and generated from `poetry.lock` at release time). CI does the same (`poetry install` then `poetry run pytest`).
 
+**Known cloud-container problem: `poetry install` fails to resolve.** It stops with
+"Because poetry-project-instance depends on backports-zstd (1.7.0.post1) which doesn't match any versions, version solving failed", after "Installing Poetry plugins only for the current project…". The cause is the `poetry-plugin-export` plugin that `[tool.poetry.requires-plugins]` in `pyproject.toml` demands, not the app dependencies. It has happened in more than one session. Skip the plugin step; the install is still the locked one from `poetry.lock`:
+
+```bash
+poetry install --no-interaction --no-plugins
+poetry run --no-plugins pytest
+```
+
+Do not fall back to an ad-hoc virtualenv or `pip install`, and do not edit `pyproject.toml` to get around it. CI runs a plain `poetry install` (see `ci.yaml`).
+
 ```bash
 # Install dependencies (incl. dev group)
 poetry install
