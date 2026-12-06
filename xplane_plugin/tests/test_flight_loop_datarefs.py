@@ -6,10 +6,11 @@ Focuses on the string-dataref (Type_Data / getDatas) branch.
 """
 
 import queue
-import sys
 import types
 import unittest
 from unittest.mock import MagicMock, call, patch
+
+from loader import load_plugin
 
 
 # ---------------------------------------------------------------------------
@@ -39,27 +40,10 @@ class _PluginTestBase(unittest.TestCase):
     """Shared xp stub and plugin construction. Not collected on its own."""
 
     def setUp(self):
-        # Inject the stub before importing the plugin module
         self.xp_stub = _make_xp_stub()
-        sys.modules["xp"] = self.xp_stub
-        sys.modules["XPPython3"] = types.ModuleType("XPPython3")
-        sys.modules["XPPython3.xp"] = self.xp_stub
-
-        # Make sure the plugin module is freshly imported each test
-        if "xplane_plugin.PI_xFlow.PI_xFlow" in sys.modules:
-            del sys.modules["xplane_plugin.PI_xFlow.PI_xFlow"]
-        if "PI_xFlow" in sys.modules:
-            del sys.modules["PI_xFlow"]
-
-        import importlib.util, pathlib
-        spec = importlib.util.spec_from_file_location(
-            "PI_xFlow",
-            pathlib.Path(__file__).parent.parent / "PI_xFlow" / "PI_xFlow.py",
-        )
-        self.module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(self.module)
+        self.module = load_plugin(self.xp_stub)
         # The constructor would otherwise create a config.ini in the source tree.
-        self.module._ensure_config = lambda *a, **k: False
+        self.module.config.ensure_config = lambda *a, **k: False
 
     def _make_plugin(self):
         """Return a PythonInterface with session_id pre-set so the loop runs."""
@@ -597,7 +581,7 @@ class TestLoopInterval(_PluginTestBase):
 
     def test_values_below_the_floor_are_clamped(self):
         p = self._plugin_with("poll_interval = 0.001\n")
-        self.assertEqual(p._loop_interval, self.module._MIN_LOOP_INTERVAL)
+        self.assertEqual(p._loop_interval, self.module.config.MIN_LOOP_INTERVAL)
 
     def test_values_above_the_ceiling_are_clamped(self):
         """
@@ -606,8 +590,8 @@ class TestLoopInterval(_PluginTestBase):
         or above that would make the badge flap.
         """
         p = self._plugin_with("poll_interval = 30\n")
-        self.assertEqual(p._loop_interval, self.module._MAX_LOOP_INTERVAL)
-        self.assertLess(self.module._MAX_LOOP_INTERVAL, 5.0)
+        self.assertEqual(p._loop_interval, self.module.config.MAX_LOOP_INTERVAL)
+        self.assertLess(self.module.config.MAX_LOOP_INTERVAL, 5.0)
 
     def test_a_malformed_value_does_not_stop_the_plugin_loading(self):
         """
@@ -622,7 +606,7 @@ class TestLoopInterval(_PluginTestBase):
     # ── Durations that were written as tick counts ──────────────────────────
 
     def test_ticks_for_converts_seconds_at_any_interval(self):
-        ticks_for = self.module._ticks_for
+        ticks_for = self.module.config.ticks_for
         self.assertEqual(ticks_for(30, 1.0), 30)
         self.assertEqual(ticks_for(30, 0.5), 60)
         self.assertEqual(ticks_for(0.1, 5.0), 1, "never rounds down to zero ticks")

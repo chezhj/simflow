@@ -66,6 +66,7 @@ The plugin is the folder `xplane_plugin/PI_xFlow/`, shipped as it is tracked in 
 ```
 xplane_plugin/PI_xFlow/
   PI_xFlow.py                       entry file (XPPython3 loads <folder>/<folder>.py)
+  xflow/                            the plugin's modules, imported with relative imports
   version.txt                       the one source of the plugin version
   config.ini.example                shipped; config.ini is the user's, gitignored
   README.txt
