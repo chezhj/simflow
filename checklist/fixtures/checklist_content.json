@@ -5,9 +5,9 @@
     "fields": {
       "name": "Boeing 737-800",
       "icao_code": "B738",
-      "content_version": "1.7.1",
-      "release_notes": "- Flight Deck Preparation: the item before Start Flight Leg is now the No Smoking Sign (Auto or On, which lets ground services start boarding) instead of the Seatbelt Signs",
-      "updated_at": "2026-11-27T20:36:50.088004Z",
+      "content_version": "1.8.0",
+      "release_notes": "- Start Sim: new last item, X-Plane. It checks itself off as soon as the SimFlow plugin is connected",
+      "updated_at": "2026-12-06T12:00:00.000000Z",
       "phase_signals": {
         "ground_speed_kt": {
           "dataref": "sim/flightmodel/position/groundspeed",
@@ -5292,6 +5292,25 @@
       "attributes": [
         2
       ]
+    }
+  },
+  {
+    "model": "checklist.checkitem",
+    "pk": 399,
+    "fields": {
+      "item": "X-Plane",
+      "procedure": 12,
+      "step": 7,
+      "setting": "Start (plugin connected)",
+      "action_label": "STARTED",
+      "dataref_expression": "",
+      "role": "",
+      "auto_check_rule": {
+        "dataref": "sim/time/total_running_time_sec",
+        "op": "gt",
+        "value": 0
+      },
+      "attributes": []
     }
   },
   {
