@@ -63,8 +63,26 @@ branch) already ships this way, and its layout is the template.
 - The updater's own format (names, CRC32 in decimal) is taken from the
   reference repo, not from published documentation, which was not reachable from this session.
 
-## Phase 2 (not started)
+## Phase 2: splitting `PI_xFlow.py` (in progress)
 
-Split `PI_xFlow.py` (about 1,200 lines) into a package inside the folder
-(config, net, flight loop, session, commands), keeping `PI_xFlow.py` as the
-`PythonInterface` entry. A refactor with no behaviour change, in its own PR.
+Decided with the owner: **mixins per concern** (methods stay `self._x`, so the
+tests keep reading `plugin._work` and friends and the threaded code moves
+unchanged), delivered as **three staged PRs**, package named **`xflow`** (PEP 8
+lowercase; `xFlow` would be confusing next to the 1.x `PythonPlugins/xFlow/`).
+
+1. Done: package skeleton and the stateless helpers (`xpapi`, `config`,
+   `errors`, `commands`); tests import the plugin as a package through one
+   loader.
+2. HTTP and server calls: `net.NetMixin` (worker queue, pooled HTTP) and
+   `session.SessionMixin`. The module is `net`, not `http`, so it does not
+   share a name with the standard library's `http`.
+3. Next: the flight loop and the net probe.
+
+Components with explicit dependencies were considered and rejected for now: the
+shared lock and state in threaded code cannot be run without X-Plane here.
+
+Observed after step 1 (not part of the split, each its own change): the
+"could not reach backend" log line does not say why; the fixture still watches
+`sim/weather/temperature_sealevel_c`, which X-Plane reports as replaced; the
+leftover-install warning says "two copies of the plugin may load" even for the
+old settings folder.

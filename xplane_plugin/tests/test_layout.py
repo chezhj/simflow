@@ -40,7 +40,7 @@ class TestShippedFolder(unittest.TestCase):
     def test_the_module_reads_its_version_from_version_txt(self):
         module, _ = _load_module()
         expected = (PLUGIN_DIR / "version.txt").read_text(encoding="utf-8").strip()
-        self.assertEqual(module.PLUGIN_VERSION, expected)
+        self.assertEqual(module.config.PLUGIN_VERSION, expected)
 
     def test_config_is_read_from_beside_the_entry_file_and_an_example_ships(self):
         """

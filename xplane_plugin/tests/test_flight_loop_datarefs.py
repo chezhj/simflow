@@ -351,7 +351,7 @@ class TestHttpWorker(_PluginTestBase):
         there is a stalled frame.
         """
         plugin = self._make_plugin()
-        for _ in range(self.module._WORK_QUEUE_MAX):
+        for _ in range(self.module.net.WORK_QUEUE_MAX):
             self.assertTrue(plugin._submit(lambda: None))
 
         with patch.object(plugin, "_log") as log:
@@ -396,7 +396,7 @@ class TestHttpWorker(_PluginTestBase):
 
         with patch.object(plugin, "_log") as log:
             plugin._submit(lambda: None)
-            plugin._last_full_log -= self.module._FULL_LOG_INTERVAL + 1
+            plugin._last_full_log -= self.module.net.FULL_LOG_INTERVAL + 1
             plugin._submit(lambda: None)
         warnings = [c for c in log.call_args_list if c.args and c.args[0] == "WARNING"]
         self.assertEqual(len(warnings), 2)
