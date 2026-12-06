@@ -1,5 +1,30 @@
 # xFlow Plugin Changelog
 
+## [2.0.0] — 2026-12-06
+
+### Changed
+- **The plugin is now a folder**, `PythonPlugins/PI_xFlow/`, instead of the single
+  file `PI_xFlow.py` plus a hand-made `xFlow/` folder. It needs XPPython3 4.8.0 or
+  newer.
+- `config.ini` lives in the plugin folder and is created from `config.ini.example`
+  the first time the plugin loads. It is never part of a release, so updating
+  cannot overwrite your api_key.
+- The version is read from `version.txt` in the plugin folder.
+
+### Added
+- Updates through the [SkunkCrafts Updater](https://updater.skunkcrafts.com): install
+  once by hand, then update from the updater.
+- A warning in `Log.txt` if the old single-file install is still present.
+
+### Upgrading from 1.x
+The updater cannot migrate a 1.x install. With X-Plane closed:
+1. Copy `PythonPlugins/xFlow/config.ini` to `PythonPlugins/PI_xFlow/config.ini`
+   (or start X-Plane once and enter your api_key again).
+2. Delete `PythonPlugins/PI_xFlow.py`.
+3. Delete the old `PythonPlugins/xFlow/` folder.
+
+Leaving the old files can load two copies of the plugin.
+
 ## [1.2.0] — 2026-09-27
 
 ### Changed
