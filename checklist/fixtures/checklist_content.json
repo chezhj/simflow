@@ -5,8 +5,8 @@
     "fields": {
       "name": "Boeing 737-800",
       "icao_code": "B738",
-      "content_version": "1.8.0",
-      "release_notes": "- Start Sim: new last item, X-Plane. It checks itself off as soon as the SimFlow plugin is connected",
+      "content_version": "1.8.1",
+      "release_notes": "- Preflight: Landing ALT now says to set the arrival airport altitude (it said departure)\n- Start Sim: new last item, X-Plane. It checks itself off as soon as the SimFlow plugin is connected",
       "updated_at": "2026-12-06T12:00:00.000000Z",
       "phase_signals": {
         "ground_speed_kt": {
@@ -1909,7 +1909,7 @@
       "item": "Landing ALT",
       "procedure": 2,
       "step": 46,
-      "setting": "set on dep airport ALT",
+      "setting": "set on arr airport ALT",
       "action_label": "SET",
       "dataref_expression": "",
       "role": "FO",
