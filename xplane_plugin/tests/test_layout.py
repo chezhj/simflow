@@ -9,29 +9,21 @@ updater must not overwrite (config.ini) lives beside everything it must
 """
 
 import configparser
-import importlib.util
 import pathlib
 import re
-import sys
 import tempfile
-import types
 import unittest
 from unittest.mock import MagicMock, patch
+
+from loader import load_plugin
 
 PLUGIN_DIR = pathlib.Path(__file__).resolve().parent.parent / "PI_xFlow"
 
 
 def _load_module():
-    """Import PI_xFlow.py by path with an XPPython3 stub, as the other tests do."""
+    """The plugin entry module, freshly imported, and the xp stand-in it got."""
     xp = MagicMock()
-    sys.modules["xp"] = xp
-    sys.modules["XPPython3"] = types.ModuleType("XPPython3")
-    sys.modules["XPPython3.xp"] = xp
-    sys.modules.pop("PI_xFlow", None)
-    spec = importlib.util.spec_from_file_location("PI_xFlow", PLUGIN_DIR / "PI_xFlow.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module, xp
+    return load_plugin(xp), xp
 
 
 class TestShippedFolder(unittest.TestCase):
@@ -58,13 +50,13 @@ class TestShippedFolder(unittest.TestCase):
         """
         module, _ = _load_module()
         self.assertTrue((PLUGIN_DIR / "config.ini.example").is_file())
-        self.assertEqual(module._CONFIG_PATH, PLUGIN_DIR / "config.ini")
+        self.assertEqual(module.config.CONFIG_PATH, PLUGIN_DIR / "config.ini")
 
     def test_the_example_config_parses_and_carries_the_placeholder_key(self):
         module, _ = _load_module()
         cfg = configparser.ConfigParser()
         cfg.read(PLUGIN_DIR / "config.ini.example")
-        self.assertEqual(cfg.get("xflow", "api_key"), module.PLACEHOLDER)
+        self.assertEqual(cfg.get("xflow", "api_key"), module.config.PLACEHOLDER)
         for key in ("backend_url", "log_level", "poll_interval"):
             self.assertTrue(cfg.has_option("xflow", key), key)
 
@@ -74,22 +66,22 @@ class TestLoadVersion(unittest.TestCase):
     def test_a_missing_version_file_is_unknown_not_a_crash(self):
         module, _ = _load_module()
         with tempfile.TemporaryDirectory() as tmp:
-            with patch.object(module, "_PLUGIN_DIR", pathlib.Path(tmp)):
-                self.assertEqual(module._load_version(), "unknown")
+            with patch.object(module.config, "PLUGIN_DIR", pathlib.Path(tmp)):
+                self.assertEqual(module.config.load_version(), "unknown")
 
     def test_whitespace_around_the_version_is_ignored(self):
         module, _ = _load_module()
         with tempfile.TemporaryDirectory() as tmp:
             (pathlib.Path(tmp) / "version.txt").write_text(" 9.8.7 \n", encoding="utf-8")
-            with patch.object(module, "_PLUGIN_DIR", pathlib.Path(tmp)):
-                self.assertEqual(module._load_version(), "9.8.7")
+            with patch.object(module.config, "PLUGIN_DIR", pathlib.Path(tmp)):
+                self.assertEqual(module.config.load_version(), "9.8.7")
 
     def test_an_empty_version_file_is_unknown(self):
         module, _ = _load_module()
         with tempfile.TemporaryDirectory() as tmp:
             (pathlib.Path(tmp) / "version.txt").write_text("\n", encoding="utf-8")
-            with patch.object(module, "_PLUGIN_DIR", pathlib.Path(tmp)):
-                self.assertEqual(module._load_version(), "unknown")
+            with patch.object(module.config, "PLUGIN_DIR", pathlib.Path(tmp)):
+                self.assertEqual(module.config.load_version(), "unknown")
 
     def test_unknown_is_something_the_server_warns_about_rather_than_blocks(self):
         """The reason the fallback is the string 'unknown' and not '0.0.0'."""
@@ -110,22 +102,22 @@ class TestEnsureConfig(unittest.TestCase):
         self.example.write_text("[xflow]\napi_key = from-example\n", encoding="utf-8")
 
     def test_creates_config_from_the_example_on_first_run(self):
-        self.assertTrue(self.module._ensure_config(self.config, self.example))
+        self.assertTrue(self.module.config.ensure_config(self.config, self.example))
         self.assertEqual(self.config.read_text(encoding="utf-8"), self.example.read_text(encoding="utf-8"))
 
     def test_never_overwrites_an_existing_config(self):
         self.config.write_text("[xflow]\napi_key = mine\n", encoding="utf-8")
-        self.assertFalse(self.module._ensure_config(self.config, self.example))
+        self.assertFalse(self.module.config.ensure_config(self.config, self.example))
         self.assertIn("mine", self.config.read_text(encoding="utf-8"))
 
     def test_a_missing_example_is_not_fatal(self):
         self.example.unlink()
-        self.assertFalse(self.module._ensure_config(self.config, self.example))
+        self.assertFalse(self.module.config.ensure_config(self.config, self.example))
         self.assertFalse(self.config.exists())
 
     def test_an_unwritable_folder_is_not_fatal(self):
         with patch("shutil.copyfile", side_effect=PermissionError):
-            self.assertFalse(self.module._ensure_config(self.config, self.example))
+            self.assertFalse(self.module.config.ensure_config(self.config, self.example))
 
 
 class TestLegacyInstallWarning(unittest.TestCase):
@@ -142,13 +134,13 @@ class TestLegacyInstallWarning(unittest.TestCase):
         self.plugins = pathlib.Path(self._tmp.name)  # stands in for PythonPlugins/
         self.folder = self.plugins / "PI_xFlow"
         self.folder.mkdir()
-        patcher = patch.object(self.module, "_PLUGIN_DIR", self.folder)
+        patcher = patch.object(self.module.config, "PLUGIN_DIR", self.folder)
         patcher.start()
         self.addCleanup(patcher.stop)
 
     def _enable(self, config_created=False):
         with patch("configparser.ConfigParser.read"), patch.object(
-            self.module, "_ensure_config", return_value=config_created
+            self.module.config, "ensure_config", return_value=config_created
         ):
             plugin = self.module.PythonInterface()
         plugin._log_level = 0
@@ -157,7 +149,7 @@ class TestLegacyInstallWarning(unittest.TestCase):
         return "\n".join(c.args[0] for c in self.xp.log.call_args_list)
 
     def test_a_clean_install_is_quiet(self):
-        self.assertEqual(self.module._legacy_install_paths(), [])
+        self.assertEqual(self.module.config.legacy_install_paths(), [])
         self.assertNotIn("old 1.x install", self._enable())
 
     def test_the_old_single_file_is_reported(self):

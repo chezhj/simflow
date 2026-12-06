@@ -37,11 +37,9 @@ Commands registered:
 
 from __future__ import annotations
 
-import configparser
 import json
 import queue
 import re
-import shutil
 import socket
 import ssl
 import threading
@@ -49,14 +47,11 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from pathlib import Path
+
+from .xflow import commands, config, errors
+from .xflow.xpapi import xp
 
 _ARRAY_RE = re.compile(r"^(.+)\[(\d+)\]$")
-
-try:
-    from XPPython3 import xp
-except ImportError:
-    print("xp module not found")
 
 try:
     import requests
@@ -67,101 +62,19 @@ except ImportError:
 
 # ── Plugin identity & version ──────────────────────────────────────────────── #
 
-# Everything the plugin owns lives in the folder this file is in. Resolving it
-# from __file__ rather than from X-Plane's system path means the folder can be
-# installed anywhere XPPython3 loads plugins from, and the tests can load it
-# from the repository.
-_PLUGIN_DIR = Path(__file__).resolve().parent
-_CONFIG_PATH = _PLUGIN_DIR / "config.ini"
-_CONFIG_EXAMPLE_PATH = _PLUGIN_DIR / "config.ini.example"
-
-
-def _load_version() -> str:
-    """
-    The release version, from version.txt next to this file.
-
-    One file is the source of truth for the release script, the updater's
-    depot lists and the X-Plugin-Version header. "unknown" is what the server
-    classifies as a plugin that did not say what it is (a warning, never a
-    block), so a missing file degrades to a visible nag rather than a hard stop.
-    """
-    try:
-        return (_PLUGIN_DIR / "version.txt").read_text(encoding="utf-8").strip() or "unknown"
-    except (OSError, UnicodeDecodeError):
-        return "unknown"
-
-
-def _ensure_config(config_path: Path = _CONFIG_PATH, example_path: Path = _CONFIG_EXAMPLE_PATH) -> bool:
-    """
-    Create config.ini from config.ini.example when there is none yet.
-
-    Needed because the updater only ever writes files it ships, and config.ini
-    is deliberately not one of them (it would overwrite the user's key). Never
-    overwrites an existing file. Returns True only when it created one; a
-    failure (read-only folder, example missing) is not fatal, the plugin then
-    runs on defaults and says the api_key is not set.
-    """
-    if config_path.exists():
-        return False
-    try:
-        shutil.copyfile(example_path, config_path)
-    except OSError:
-        return False
-    return True
-
-
-def _legacy_install_paths() -> list[Path]:
-    """Leftovers of the single-file 1.x install, next to this plugin's folder."""
-    plugins_dir = _PLUGIN_DIR.parent
-    return [p for p in (plugins_dir / "PI_xFlow.py", plugins_dir / "xFlow") if p.exists()]
-
-
-PLUGIN_VERSION = _load_version()
+# The version lives in version.txt (see xflow/config.py); the name is kept here
+# because it is what goes into every request's X-Plugin-Version header.
+PLUGIN_VERSION = config.PLUGIN_VERSION
 
 plugin_name = "xFlow"
 plugin_sig = "xppython3.xflow"
 plugin_desc = "xFlow – X-Plane integration for SimFlow, the smart checklist"
-
-# ── Command ────────────────────────────────────────────────────────────────── #
-
-_COMMAND_FULL = "xFlow/check_next_item"
-_COMMAND_DESC = "xFlow – Check next checklist item"
-
-_DUMP_COMMAND_FULL = "xFlow/dump_watch"
-_DUMP_COMMAND_DESC = "xFlow – Dump watch list and current dataref values to log"
-
-_MISS_COMMAND_FULL = "xFlow/report_miss"
-_MISS_COMMAND_DESC = "xFlow – Report rule miss for the first unchecked checklist item"
-
-_PROBE_COMMAND_FULL = "xFlow/net_probe"
-_PROBE_COMMAND_DESC = "xFlow – Time DNS, TCP, TLS and HTTP to the backend"
 
 # Samples per stage in the net probe. Five is enough to separate a hard floor
 # from a one-off stall without holding the worker thread for long: the whole
 # probe is bounded by 5 x 4 stages x the 5 s socket timeout in the worst case,
 # and takes about two seconds when the backend is healthy.
 _PROBE_SAMPLES = 5
-
-# ── Flight loop interval ───────────────────────────────────────────────────── #
-
-# Seconds between flight-loop ticks. 0.5 halves the wait for a switch change
-# to be noticed; the measured main-thread cost of a tick is ~1-2 ms in the
-# largest phase, after 3.3 removed the per-tick type lookups.
-_DEFAULT_LOOP_INTERVAL = 0.5
-# Below this the loop re-reads the whole watch list absurdly often for no
-# further gain in responsiveness.
-_MIN_LOOP_INTERVAL = 0.1
-# The server marks the sim disconnected when the last contact is 5 s old
-# (`sim_connected = age < 5` in checklist/api_views.py). An interval at or
-# above that would make the connection badge flap, so the ceiling sits below
-# it with room for the request itself.
-_MAX_LOOP_INTERVAL = 4.0
-
-# Durations that used to be written directly as tick counts, which was only
-# correct while a tick was exactly one second. They are converted with
-# _ticks_for() against the configured interval.
-_SESSION_RETRY_SECONDS = 30.0
-_SESSION_REVALIDATE_SECONDS = 300.0
 
 # ── HTTP worker ────────────────────────────────────────────────────────────── #
 #
@@ -178,98 +91,24 @@ _WORKER_JOIN_TIMEOUT = 6.0
 # on every successful put, which logged at the tick rate instead of once.
 _FULL_LOG_INTERVAL = 60.0
 
-# ── Log levels ─────────────────────────────────────────────────────────────── #
-
-_LEVELS = {"DEBUG": 0, "INFO": 1, "WARNING": 2, "ERROR": 3}
-
-
-def _ticks_for(seconds: float, interval: float) -> int:
-    """
-    Flight-loop ticks spanning `seconds`, at least one.
-
-    The loop counts ticks, not time, so every duration has to be divided by
-    the interval. Before the interval was configurable these divisions were
-    written out as literals against a 1.0 s tick.
-    """
-    return max(1, round(seconds / interval))
-
-# ── Config sentinel ────────────────────────────────────────────────────────── #
-#
-# PLACEHOLDER is the literal string that ships in config.ini.
-# Guards against firing requests on an unconfigured install.
-
-PLACEHOLDER = "paste-your-key-here"
-
-
-# ── Command wrapper ────────────────────────────────────────────────────────── #
-
-
-class CheckCommand:
-    """
-    Creates and registers a single X-Plane command.
-    The callback receives the phase (0=begin, 1=continue, 2=end).
-    The handler always returns 1 (pass-through) so other plugins and
-    X-Plane itself can still process the same binding.
-    """
-
-    def __init__(self, name: str, description: str, callback):
-        self._cmd = xp.createCommand(name, description)
-        self._handler = self._on_command
-        self._callback = callback
-        xp.registerCommandHandler(self._cmd, self._handler, 1, 0)
-
-    def _on_command(self, cmd, phase, ref):
-        self._callback(phase)
-        return 1  # always pass through
-
-    def destroy(self):
-        xp.unregisterCommandHandler(self._cmd, self._handler, 1, 0)
-
-
 # ── Plugin ─────────────────────────────────────────────────────────────────── #
 
 
 class PythonInterface:
 
     def __init__(self):
-        self._config_created = _ensure_config()
-        cfg = configparser.ConfigParser()
-        cfg.read(_CONFIG_PATH)
-        self._api_key = cfg.get("xflow", "api_key", fallback=PLACEHOLDER)
-        self._backend_url = cfg.get(
-            "xflow", "backend_url", fallback="http://cortado:8300"
-        )
-        raw_level = cfg.get("xflow", "log_level", fallback="INFO").upper()
-        self._log_level = _LEVELS.get(raw_level, _LEVELS["INFO"])
-
-        # getfloat's fallback covers a missing key but not a malformed value —
-        # it raises ValueError on one — and this runs during __init__, so an
-        # unparseable entry would stop the plugin loading at all.
-        try:
-            raw_interval = cfg.getfloat(
-                "xflow", "poll_interval", fallback=_DEFAULT_LOOP_INTERVAL
-            )
-        except ValueError:
-            raw_interval = _DEFAULT_LOOP_INTERVAL
-            self._bad_interval = cfg.get("xflow", "poll_interval", fallback="")
-        else:
-            self._bad_interval = ""
-        self._loop_interval = min(
-            max(raw_interval, _MIN_LOOP_INTERVAL), _MAX_LOOP_INTERVAL
-        )
-        self._configured_interval = raw_interval
-        self._check_cmd = CheckCommand(
-            _COMMAND_FULL, _COMMAND_DESC, self._on_check_next
-        )
-        self._dump_cmd = CheckCommand(
-            _DUMP_COMMAND_FULL, _DUMP_COMMAND_DESC, self._on_dump_watch
-        )
-        self._miss_cmd = CheckCommand(
-            _MISS_COMMAND_FULL, _MISS_COMMAND_DESC, self._on_report_miss
-        )
-        self._probe_cmd = CheckCommand(
-            _PROBE_COMMAND_FULL, _PROBE_COMMAND_DESC, self._on_net_probe
-        )
+        self._config_created = config.ensure_config()
+        settings = config.read_settings()
+        self._api_key = settings.api_key
+        self._backend_url = settings.backend_url
+        self._log_level = settings.log_level
+        self._loop_interval = settings.loop_interval
+        self._configured_interval = settings.configured_interval
+        self._bad_interval = settings.bad_interval
+        self._check_cmd = commands.CheckCommand(*commands.CHECK_NEXT, self._on_check_next)
+        self._dump_cmd = commands.CheckCommand(*commands.DUMP_WATCH, self._on_dump_watch)
+        self._miss_cmd = commands.CheckCommand(*commands.REPORT_MISS, self._on_report_miss)
+        self._probe_cmd = commands.CheckCommand(*commands.NET_PROBE, self._on_net_probe)
 
         # Pooled HTTP connection, built on first use by _http_session() and
         # dropped on disable. Touched only by the HTTP worker thread.
@@ -301,14 +140,14 @@ class PythonInterface:
 
         # Ticks since last session-fetch attempt (used to retry when no session)
         self._no_session_ticks: int = 0
-        self._SESSION_RETRY_TICKS: int = _ticks_for(
-            _SESSION_RETRY_SECONDS, self._loop_interval
+        self._SESSION_RETRY_TICKS: int = config.ticks_for(
+            config.SESSION_RETRY_SECONDS, self._loop_interval
         )
 
         # Ticks since last session re-validation (catches server-side session replacement)
         self._active_ticks: int = 0
-        self._SESSION_REVALIDATE_TICKS: int = _ticks_for(
-            _SESSION_REVALIDATE_SECONDS, self._loop_interval
+        self._SESSION_REVALIDATE_TICKS: int = config.ticks_for(
+            config.SESSION_REVALIDATE_SECONDS, self._loop_interval
         )
 
         # Exponential backoff for state POST network errors.
@@ -416,7 +255,7 @@ class PythonInterface:
 
     def _log(self, level: str, msg: str) -> None:
         """Emit msg to X-Plane Log.txt only if level >= configured log_level."""
-        if _LEVELS.get(level, 0) >= self._log_level:
+        if config.LEVELS.get(level, 0) >= self._log_level:
             xp.log(f"[xFlow] {msg}")
 
     # ── XPPython3 lifecycle ────────────────────────────────────────────────── #
@@ -429,14 +268,14 @@ class PythonInterface:
         if self._config_created:
             self._log(
                 "WARNING",
-                f"created {_CONFIG_PATH} from config.ini.example — "
+                f"created {config.CONFIG_PATH} from config.ini.example — "
                 "set api_key in it, then restart X-Plane",
             )
-        for leftover in _legacy_install_paths():
+        for leftover in config.legacy_install_paths():
             self._log(
                 "WARNING",
                 f"old 1.x install found at {leftover} — copy your settings to "
-                f"{_CONFIG_PATH.name} if you have not, then delete it: "
+                f"{config.CONFIG_PATH.name} if you have not, then delete it: "
                 "two copies of the plugin may load",
             )
         if self._bad_interval:
@@ -449,7 +288,7 @@ class PythonInterface:
             self._log(
                 "WARNING",
                 f"poll_interval {self._configured_interval}s is outside "
-                f"{_MIN_LOOP_INTERVAL}-{_MAX_LOOP_INTERVAL}s — "
+                f"{config.MIN_LOOP_INTERVAL}-{config.MAX_LOOP_INTERVAL}s — "
                 f"using {self._loop_interval}s",
             )
         self._log("INFO", f"flight loop interval: {self._loop_interval}s")
@@ -703,7 +542,7 @@ class PythonInterface:
             if ok:
                 samples.append(ms)
             elif not first_error:
-                first_error = _short_error(result)
+                first_error = errors.short_error(result)
         if not samples:
             self._log("INFO", f"  {label:<26} FAILED  {first_error}")
             return samples
@@ -756,7 +595,7 @@ class PythonInterface:
         try:
             addr = resolve()[0]
         except Exception as exc:
-            self._log("ERROR", f"  cannot resolve {host}: {_short_error(exc)}")
+            self._log("ERROR", f"  cannot resolve {host}: {errors.short_error(exc)}")
             return
         family, socktype, proto, _canon, sockaddr = addr
 
@@ -819,9 +658,9 @@ class PythonInterface:
                 lambda: self._http_get(url + "/", {}),
             )
         except Exception as exc:
-            self._log("INFO", f"  pooled probe failed: {_classify_error(exc)}")
+            self._log("INFO", f"  pooled probe failed: {errors.classify_error(exc)}")
 
-        if self._api_key and self._api_key != PLACEHOLDER:
+        if self._api_key and self._api_key != config.PLACEHOLDER:
             headers = {
                 "Authorization": f"Bearer {self._api_key}",
                 "X-Plugin-Version": PLUGIN_VERSION,
@@ -856,7 +695,7 @@ class PythonInterface:
     # ── HTTP workers (daemon threads) ──────────────────────────────────────── #
 
     def _post_report_miss(self) -> None:
-        if not self._api_key or self._api_key == PLACEHOLDER:
+        if not self._api_key or self._api_key == config.PLACEHOLDER:
             self._log("ERROR", "api_key not set — edit config.ini")
             return
 
@@ -877,7 +716,7 @@ class PythonInterface:
         try:
             status, data = self._http_post_json(url, headers, {"session_id": session_id})
         except Exception as exc:
-            self._log("ERROR", _classify_error(exc))
+            self._log("ERROR", errors.classify_error(exc))
             return
 
         self._log("DEBUG", f"report-miss response status {status}")
@@ -901,7 +740,7 @@ class PythonInterface:
         Retries silently; the flight loop simply does nothing until session_id
         is set. Called again automatically when state POST returns 404.
         """
-        if not self._api_key or self._api_key == PLACEHOLDER:
+        if not self._api_key or self._api_key == config.PLACEHOLDER:
             self._log("ERROR", "api_key not set — edit config.ini")
             return
 
@@ -915,7 +754,7 @@ class PythonInterface:
         try:
             status, body = self._http_get(url, headers)
         except Exception as exc:
-            self._log("ERROR", _classify_error(exc))
+            self._log("ERROR", errors.classify_error(exc))
             return
 
         self._log("DEBUG", f"session response status {status}")
@@ -1002,9 +841,9 @@ class PythonInterface:
                 self._post_error_count += 1
                 n = self._post_error_count
                 backoff = min(10 * (2 ** (n - 1)), 60)  # 10 → 20 → 40 → 60s cap
-                self._post_skip_ticks = _ticks_for(backoff, self._loop_interval)
+                self._post_skip_ticks = config.ticks_for(backoff, self._loop_interval)
             self._log(
-                "ERROR", f"{_classify_error(exc)} — retry in {backoff}s (error #{n})"
+                "ERROR", f"{errors.classify_error(exc)} — retry in {backoff}s (error #{n})"
             )
             return
 
@@ -1045,7 +884,7 @@ class PythonInterface:
             self._log("INFO", f"unexpected status {status}")
 
     def _post_check_next(self) -> None:
-        if not self._api_key or self._api_key == PLACEHOLDER:
+        if not self._api_key or self._api_key == config.PLACEHOLDER:
             self._log("ERROR", "api_key not set — edit config.ini")
             return
 
@@ -1060,7 +899,7 @@ class PythonInterface:
         try:
             status, _ = self._http_post_json(url, headers, None)
         except Exception as exc:
-            self._log("ERROR", _classify_error(exc))
+            self._log("ERROR", errors.classify_error(exc))
             return
 
         self._log("DEBUG", f"check-next response status {status}")
@@ -1187,32 +1026,3 @@ class PythonInterface:
                 return resp.status, data
         except urllib.error.HTTPError as exc:
             return exc.code, {}
-
-
-# ── Error classifier (module-level, no state needed) ──────────────────────── #
-
-
-def _short_error(exc: Exception) -> str:
-    """
-    One bounded line for a log: type plus message, truncated.
-
-    requests wraps a refused connection in a urllib3 message several lines
-    long. The useful part is the front, and an unbounded line in Log.txt is
-    worse than a clipped one.
-    """
-    detail = f"{type(exc).__name__}: {exc}"
-    return detail[:120] + ("…" if len(detail) > 120 else "")
-
-
-def _classify_error(exc: Exception) -> str:
-    """
-    Map a network exception to a human-readable log fragment.
-    Works for both requests and urllib exceptions without importing
-    requests-specific types when requests is unavailable.
-    """
-    exc_type = type(exc).__name__.lower()
-    if "timeout" in exc_type or isinstance(exc, TimeoutError):
-        return "request timed out"
-    if isinstance(exc, OSError):
-        return "could not reach backend"
-    return f"request error: {exc}"

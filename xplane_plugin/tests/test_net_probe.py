@@ -9,13 +9,12 @@ that it fails safely — a probe that crashes the worker thread would take the
 plugin's entire HTTP path down with it.
 """
 
-import importlib.util
-import pathlib
 import socket
-import sys
 import types
 import unittest
 from unittest.mock import MagicMock, patch
+
+from loader import load_plugin
 
 
 def _make_xp_stub():
@@ -41,20 +40,9 @@ class _ProbeTestBase(unittest.TestCase):
 
     def setUp(self):
         self.xp_stub = _make_xp_stub()
-        sys.modules["xp"] = self.xp_stub
-        sys.modules["XPPython3"] = types.ModuleType("XPPython3")
-        sys.modules["XPPython3.xp"] = self.xp_stub
-        for name in ("xplane_plugin.PI_xFlow.PI_xFlow", "PI_xFlow"):
-            sys.modules.pop(name, None)
-
-        spec = importlib.util.spec_from_file_location(
-            "PI_xFlow",
-            pathlib.Path(__file__).parent.parent / "PI_xFlow" / "PI_xFlow.py",
-        )
-        self.module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(self.module)
+        self.module = load_plugin(self.xp_stub)
         # The constructor would otherwise create a config.ini in the source tree.
-        self.module._ensure_config = lambda *a, **k: False
+        self.module.config.ensure_config = lambda *a, **k: False
 
         with patch("configparser.ConfigParser.read"):
             self.plugin = self.module.PythonInterface()
@@ -120,7 +108,7 @@ class TestNetProbeReporting(_ProbeTestBase):
 
     def test_placeholder_key_skips_authenticated_call(self):
         """An unconfigured key must not produce a guaranteed-401 measurement."""
-        self.plugin._api_key = self.module.PLACEHOLDER
+        self.plugin._api_key = self.module.config.PLACEHOLDER
         with patch.object(socket, "getaddrinfo", return_value=[
             (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.0.2.1", 443))
         ]), patch.object(socket, "socket", return_value=MagicMock()), \
