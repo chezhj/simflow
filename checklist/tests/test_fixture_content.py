@@ -442,6 +442,16 @@ class TestApproachProcedureTrigger(SimpleTestCase):
         state.update(over)
         return state
 
+    def test_continues_to_the_landing_checklist(self):
+        procs = {
+            o["fields"]["slug"]: o["fields"]
+            for o in CONTENT if o["model"] == "checklist.procedure"
+        }
+        self.assertTrue(procs["approach-procedure"]["auto_continue"])
+        later = [f for f in procs.values()
+                 if f["category"] == "normal" and f["step"] > procs["approach-procedure"]["step"]]
+        self.assertEqual(min(later, key=lambda f: f["step"])["slug"], "landing-checklist")
+
     def test_fires_inside_15_nm_while_airborne(self):
         self.assertTrue(evaluate_rule(self._rule(), self._state()))
 
