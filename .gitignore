@@ -26,3 +26,7 @@ requirements-p.txt
 
 # Poetry in-project virtualenv (poetry.toml)
 .venv/
+
+# The user's own xFlow settings, created from config.ini.example on first run.
+# Never shipped: the release zip and the SkunkCrafts depot must not overwrite it.
+xplane_plugin/PI_xFlow/config.ini

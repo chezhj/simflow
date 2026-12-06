@@ -8,6 +8,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Dependencies are managed with Poetry** (`pyproject.toml` / `poetry.lock`; `poetry.toml` creates the venv in-project at `.venv/`). Poetry is available in the cloud container. If `django` or another import is missing, run `poetry install` and use `poetry run …` — do not build an ad-hoc virtualenv or `pip install` from a requirements file (`requirements*.txt` are untracked and generated from `poetry.lock` at release time). CI does the same (`poetry install` then `poetry run pytest`).
 
+**Known cloud-container problem: `poetry install` fails to resolve.** It stops with
+"Because poetry-project-instance depends on backports-zstd (1.7.0.post1) which doesn't match any versions, version solving failed", after "Installing Poetry plugins only for the current project…". The cause is the container's own Poetry, not this repo: it is installed with `uv tool` and its environment holds `backports-zstd 1.7.0.post1`, a version PyPI does not have (only `1.7.0`, then `1.8.x`). To install the plugin that `[tool.poetry.requires-plugins]` in `pyproject.toml` demands, Poetry pins the packages already in its own environment, so it asks PyPI for exactly that version. A fresh `uv tool install poetry` (checked with Poetry 2.5.2, `backports-zstd 1.8.1`) does not have the problem; `uv tool install --reinstall poetry` fixes a container. It has happened in more than one session. The owner's personal "Default Cloud Environment" now has a setup script that runs `uv tool install --reinstall poetry` (added 2026-12-06; it takes effect in containers built fresh after that and was not yet proven in a fresh session, so check `poetry --version` and, if the plain install still fails, use the workaround). Where it has not run, skip the plugin step; the install is still the locked one from `poetry.lock`:
+
+```bash
+poetry install --no-interaction --no-plugins
+poetry run --no-plugins pytest
+```
+
+Do not fall back to an ad-hoc virtualenv or `pip install`, and do not edit `pyproject.toml` to get around it. CI runs a plain `poetry install` (see `ci.yaml`).
+
 ```bash
 # Install dependencies (incl. dev group)
 poetry install

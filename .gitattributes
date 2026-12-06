@@ -1,0 +1,3 @@
+# The SkunkCrafts depot lists carry a CRC32 per file. LF on every platform keeps
+# a Windows checkout byte-identical to what the lists were generated from.
+xplane_plugin/PI_xFlow/** text eol=lf

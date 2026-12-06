@@ -37,18 +37,32 @@ in it, so you can fly the aeroplane instead of scrolling a PDF.
 confirm your email.
 
 **2. Install the plugin.** Download `xflow-plugin.zip` from the
-[plugin releases](https://github.com/chezhj/simflow/releases?q=plugin&expanded=true),
-then:
+[plugin releases](https://github.com/chezhj/simflow/releases?q=plugin&expanded=true)
+and extract it, so that the whole `PI_xFlow` folder sits in `PythonPlugins`
+(needs XPPython3 4.8.0 or newer):
 
 ```
 X-Plane 12/Resources/plugins/PythonPlugins/
-├── PI_xFlow.py
-└── xFlow/
-    └── config.ini        ← rename config.ini.example to this
+└── PI_xFlow/
+    ├── PI_xFlow.py
+    ├── config.ini            ← created on the first start, from config.ini.example
+    └── …
 ```
 
-**3. Paste your API key.** Generate one on your SimFlow profile page and put it
-in `config.ini`:
+Later updates can come from the free [SkunkCrafts Updater](https://updater.skunkcrafts.com):
+install once by hand as above, close X-Plane, select your X-Plane folder in the
+updater and update xFlow when it is offered. Your `config.ini` is never part of
+an update.
+
+> **Coming from the single-file plugin (1.x)?** Version 2.0 is a folder. With
+> X-Plane closed: copy `PythonPlugins/xFlow/config.ini` to
+> `PythonPlugins/PI_xFlow/config.ini`, then delete `PythonPlugins/PI_xFlow.py`
+> and the old `PythonPlugins/xFlow/` folder. Leaving them can load two copies
+> of the plugin; the new one warns in `Log.txt` if it finds them.
+
+**3. Paste your API key.** Start X-Plane once so the plugin creates
+`PI_xFlow/config.ini`, then generate a key on your SimFlow profile page and put
+it in that file:
 
 ```ini
 [xflow]
@@ -59,7 +73,7 @@ poll_interval = 0.5
 ```
 
 The key is how the plugin proves the sim is yours — treat it like a password,
-and regenerate it on the profile page if it leaks.
+and regenerate it on the profile page if it leaks. Restart X-Plane afterwards.
 
 **4. Fly.** Start a checklist in the browser, load the aircraft, and the
 connection dot goes green.
@@ -85,7 +99,7 @@ look in `Log.txt` / `XPPython3Log.txt` for lines starting `[xFlow]`. An
 authentication failure says so explicitly.
 
 **"Update your plugin" banner.** Your plugin is a minor version behind the
-server. Download the current one from the link above.
+server. Download the current one from the link above, or run the SkunkCrafts Updater.
 
 **Items don't auto-check.** Confirm the aircraft is the Zibo B738 — the rules
 read its specific datarefs. If it is, use `xFlow/report_miss` on the item.
