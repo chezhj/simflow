@@ -55,6 +55,11 @@ jobs:
       - name: Run tests
         run: poetry run pytest
 
+      # The updater compares CRC32s, so lists generated from other bytes than the
+      # ones in the PR would make every user's update fail to verify.
+      - name: SkunkCrafts depot lists are up to date
+        run: python scripts/make_plugin_depot.py --check
+
   js:
     name: Browser helper unit tests
     runs-on: ubuntu-latest

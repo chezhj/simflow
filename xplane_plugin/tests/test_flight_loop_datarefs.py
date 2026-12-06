@@ -46,18 +46,20 @@ class _PluginTestBase(unittest.TestCase):
         sys.modules["XPPython3.xp"] = self.xp_stub
 
         # Make sure the plugin module is freshly imported each test
-        if "xplane_plugin.xFlow.PI_xFlow" in sys.modules:
-            del sys.modules["xplane_plugin.xFlow.PI_xFlow"]
+        if "xplane_plugin.PI_xFlow.PI_xFlow" in sys.modules:
+            del sys.modules["xplane_plugin.PI_xFlow.PI_xFlow"]
         if "PI_xFlow" in sys.modules:
             del sys.modules["PI_xFlow"]
 
         import importlib.util, pathlib
         spec = importlib.util.spec_from_file_location(
             "PI_xFlow",
-            pathlib.Path(__file__).parent.parent / "xFlow" / "PI_xFlow.py",
+            pathlib.Path(__file__).parent.parent / "PI_xFlow" / "PI_xFlow.py",
         )
         self.module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.module)
+        # The constructor would otherwise create a config.ini in the source tree.
+        self.module._ensure_config = lambda *a, **k: False
 
     def _make_plugin(self):
         """Return a PythonInterface with session_id pre-set so the loop runs."""

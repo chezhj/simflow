@@ -1,13 +1,21 @@
 name: Plugin Release
 
 # Triggered when a tag matching plugin-v* is pushed.
-# Builds the xflow-plugin.zip distribution artifact and creates a GitHub Release.
+#
+# The plugin is the folder xplane_plugin/PI_xFlow/, shipped as it is in the repo:
+#   1. as xflow-plugin.zip on a GitHub Release (manual install), and
+#   2. through the `plugin-release` branch, which this workflow moves to the tagged
+#      commit. The SkunkCrafts Updater reads that branch (see
+#      scripts/make_plugin_depot.py), so users receive a plugin only when a tag is
+#      pushed, never because something was merged to master.
 #
 # Install layout inside the zip (user extracts directly into PythonPlugins/):
-#   PI_xFlow.py          ← XPPython3 scans PythonPlugins/ root for PI_*.py
-#   xFlow/
-#     config.ini         ← hardcoded path in PI_xFlow.py: PythonPlugins/xFlow/config.ini
-#   README.txt
+#   PI_xFlow/
+#     PI_xFlow.py        <- XPPython3 loads PythonPlugins/<folder>/<folder>.py
+#     version.txt
+#     config.ini.example <- never config.ini: that is the user's file, created by
+#                           the plugin on first run, and is not tracked in git
+#     README.txt, skunkcrafts_updater*
 
 on:
   push:
@@ -35,6 +43,15 @@ jobs:
           VERSION="${TAG#plugin-v}"         # e.g. 1.0.0
           echo "tag=$TAG"       >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Check the tag, version.txt and the updater lists agree
+        run: |
+          FILE_VERSION="$(tr -d '[:space:]' < xplane_plugin/PI_xFlow/version.txt)"
+          if [ "$FILE_VERSION" != "${{ steps.version.outputs.version }}" ]; then
+            echo "::error::tag is ${{ steps.version.outputs.tag }} but xplane_plugin/PI_xFlow/version.txt says $FILE_VERSION (use scripts/bump_plugin.py)"
+            exit 1
+          fi
+          python scripts/make_plugin_depot.py --check
 
       - name: Build release notes from git log
         id: notes
@@ -67,80 +84,35 @@ jobs:
             echo "$NOTES"
             echo ""
             echo "### Installation"
-            echo "Extract the zip directly into your \`PythonPlugins/\` folder:"
+            echo "Extract the zip into your \`PythonPlugins/\` folder:"
             echo "\`\`\`"
             echo "PythonPlugins/"
-            echo "  PI_xFlow.py"
-            echo "  xFlow/"
-            echo "    config.ini   ← edit this with your API key"
+            echo "  PI_xFlow/"
+            echo "    PI_xFlow.py"
+            echo "    config.ini.example"
+            echo "    ..."
             echo "\`\`\`"
-            echo "Requires [XPPython3](https://xppython3.readthedocs.io/) installed in X-Plane."
+            echo "Start X-Plane once: the plugin creates \`PI_xFlow/config.ini\` and you add your API key to it."
+            echo "Or install once by hand and update with the [SkunkCrafts Updater](https://updater.skunkcrafts.com) from then on."
+            echo ""
+            echo "**Coming from the single-file 1.x plugin?** Copy your settings from \`xFlow/config.ini\` to \`PI_xFlow/config.ini\`, then delete \`PythonPlugins/PI_xFlow.py\` and \`PythonPlugins/xFlow/\`. See \`PI_xFlow/README.txt\`."
+            echo ""
+            echo "Requires [XPPython3](https://xppython3.readthedocs.io/) 4.8.0 or newer."
           } > release_notes.md
 
       - name: Assemble plugin zip
         run: |
-          VERSION="${{ steps.version.outputs.version }}"
-          STAGING="staging_plugin"
-          mkdir -p "$STAGING/xFlow"
-
-          # PI_* file goes at the root of PythonPlugins/
-          cp xplane_plugin/xFlow/PI_xFlow.py "$STAGING/PI_xFlow.py"
-
-          # Shipped as .example, NOT as config.ini. The install instruction is
-          # "extract into PythonPlugins/", and a zip entry named
-          # xFlow/config.ini would overwrite the one already there on every
-          # upgrade — silently resetting api_key, backend_url and
-          # poll_interval to template values. A name the plugin does not read
-          # cannot clobber anything.
-          cp xplane_plugin/xFlow/config.ini  "$STAGING/xFlow/config.ini.example"
-
-          # README
-          cat > "$STAGING/README.txt" << 'EOF'
-          xFlow — X-Plane Plugin
-          ======================
-
-          First install
-          -------------
-          1. Extract this zip into your PythonPlugins/ folder:
-
-               X-Plane 12/Resources/plugins/PythonPlugins/
-
-             Result:
-               PythonPlugins/
-                 PI_xFlow.py
-                 xFlow/
-                   config.ini.example
-
-          2. Copy xFlow/config.ini.example to xFlow/config.ini and edit it:
-               api_key       — paste your key from the SimFlow profile page
-               backend_url   — URL of the SimFlow server (simflow.vdwaal.net)
-               log_level     — DEBUG / INFO / WARNING / ERROR
-               poll_interval — seconds between dataref reads (default 0.5).
-                               Raise it if xFlow costs you frames; the trade is
-                               a longer wait before a switch change is noticed.
-
-             Without config.ini the plugin still loads, and logs
-             "api_key not set — edit config.ini" instead of making requests.
-
-          Upgrading
-          ---------
-          Extract over the top as above. Your xFlow/config.ini is not in this
-          zip and is left untouched — only config.ini.example is replaced, so
-          compare it against yours to see whether new settings have appeared.
-
-          Requirements
-          ------------
-          - X-Plane 12
-          - XPPython3 plugin (https://xppython3.readthedocs.io/)
-
-          Source & updates
-          ----------------
-          https://github.com/chezhj/simflow/releases
-          EOF
-
-          cd "$STAGING"
-          zip -r "../xflow-plugin.zip" .
+          # The folder is the product: zip it as it is tracked. config.ini is
+          # gitignored, so a checkout never has one to ship; the check below makes
+          # sure it stays that way, because a config.ini in the zip would overwrite
+          # the user's api_key on every upgrade.
+          cd xplane_plugin
+          zip -r ../xflow-plugin.zip PI_xFlow -x '*/__pycache__/*'
           cd ..
+          if unzip -Z1 xflow-plugin.zip | grep -qx 'PI_xFlow/config.ini'; then
+            echo "::error::config.ini must never be in the plugin zip"
+            exit 1
+          fi
           echo "Built xflow-plugin.zip"
           unzip -l xflow-plugin.zip
 
@@ -151,3 +123,9 @@ jobs:
           name: "xFlow Plugin ${{ steps.version.outputs.version }}"
           body_path: release_notes.md
           files: xflow-plugin.zip
+
+      # Last, so a failed build never moves what users' updaters read. Force: the
+      # branch is owned by this workflow, and a re-run or a hotfix tagged on an
+      # older commit must be able to move it.
+      - name: Publish to the plugin-release branch (SkunkCrafts Updater)
+        run: git push --force origin "${GITHUB_SHA}:refs/heads/plugin-release"

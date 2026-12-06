@@ -3,18 +3,21 @@ xFlow — X-Plane plugin
 Phase 3: flight loop dataref monitoring + manual check-next command.
 
 Installation:
-  1. Copy PI_xFlow.py to:
+  Copy the whole PI_xFlow folder to:
        X-Plane 12/Resources/plugins/PythonPlugins/
 
-  2. Create the folder:
-       X-Plane 12/Resources/plugins/PythonPlugins/xFlow/
+  so that this file ends up at:
+       X-Plane 12/Resources/plugins/PythonPlugins/PI_xFlow/PI_xFlow.py
 
-  3. Copy config.ini.example to config.ini in that folder:
-       X-Plane 12/Resources/plugins/PythonPlugins/xFlow/config.ini
+  The first time the plugin loads it creates PI_xFlow/config.ini from
+  config.ini.example. config.ini is yours: neither a release zip nor the
+  SkunkCrafts Updater ever contains it, so an update cannot overwrite your
+  settings.
 
-     The release zip ships config.ini.example rather than config.ini, so
-     extracting an upgrade over an existing install cannot overwrite settings
-     that are already there.
+  Coming from the single-file 1.x install (PythonPlugins/PI_xFlow.py plus
+  PythonPlugins/xFlow/)? Copy your settings from xFlow/config.ini into
+  PI_xFlow/config.ini, then delete PythonPlugins/PI_xFlow.py and
+  PythonPlugins/xFlow/. The plugin warns if it finds them.
 
   Edit config.ini:
     api_key       — paste your key from the SimFlow profile page
@@ -38,6 +41,7 @@ import configparser
 import json
 import queue
 import re
+import shutil
 import socket
 import ssl
 import threading
@@ -63,7 +67,56 @@ except ImportError:
 
 # ── Plugin identity & version ──────────────────────────────────────────────── #
 
-PLUGIN_VERSION = "1.2.0"
+# Everything the plugin owns lives in the folder this file is in. Resolving it
+# from __file__ rather than from X-Plane's system path means the folder can be
+# installed anywhere XPPython3 loads plugins from, and the tests can load it
+# from the repository.
+_PLUGIN_DIR = Path(__file__).resolve().parent
+_CONFIG_PATH = _PLUGIN_DIR / "config.ini"
+_CONFIG_EXAMPLE_PATH = _PLUGIN_DIR / "config.ini.example"
+
+
+def _load_version() -> str:
+    """
+    The release version, from version.txt next to this file.
+
+    One file is the source of truth for the release script, the updater's
+    depot lists and the X-Plugin-Version header. "unknown" is what the server
+    classifies as a plugin that did not say what it is (a warning, never a
+    block), so a missing file degrades to a visible nag rather than a hard stop.
+    """
+    try:
+        return (_PLUGIN_DIR / "version.txt").read_text(encoding="utf-8").strip() or "unknown"
+    except (OSError, UnicodeDecodeError):
+        return "unknown"
+
+
+def _ensure_config(config_path: Path = _CONFIG_PATH, example_path: Path = _CONFIG_EXAMPLE_PATH) -> bool:
+    """
+    Create config.ini from config.ini.example when there is none yet.
+
+    Needed because the updater only ever writes files it ships, and config.ini
+    is deliberately not one of them (it would overwrite the user's key). Never
+    overwrites an existing file. Returns True only when it created one; a
+    failure (read-only folder, example missing) is not fatal, the plugin then
+    runs on defaults and says the api_key is not set.
+    """
+    if config_path.exists():
+        return False
+    try:
+        shutil.copyfile(example_path, config_path)
+    except OSError:
+        return False
+    return True
+
+
+def _legacy_install_paths() -> list[Path]:
+    """Leftovers of the single-file 1.x install, next to this plugin's folder."""
+    plugins_dir = _PLUGIN_DIR.parent
+    return [p for p in (plugins_dir / "PI_xFlow.py", plugins_dir / "xFlow") if p.exists()]
+
+
+PLUGIN_VERSION = _load_version()
 
 plugin_name = "xFlow"
 plugin_sig = "xppython3.xflow"
@@ -179,12 +232,9 @@ class CheckCommand:
 class PythonInterface:
 
     def __init__(self):
-        config_path = (
-            Path(xp.getSystemPath())
-            / "Resources/plugins/PythonPlugins/xFlow/config.ini"
-        )
+        self._config_created = _ensure_config()
         cfg = configparser.ConfigParser()
-        cfg.read(config_path)
+        cfg.read(_CONFIG_PATH)
         self._api_key = cfg.get("xflow", "api_key", fallback=PLACEHOLDER)
         self._backend_url = cfg.get(
             "xflow", "backend_url", fallback="http://cortado:8300"
@@ -376,6 +426,19 @@ class PythonInterface:
 
     def XPluginEnable(self):
         self._log("INFO", f"ready — backend: {self._backend_url}")
+        if self._config_created:
+            self._log(
+                "WARNING",
+                f"created {_CONFIG_PATH} from config.ini.example — "
+                "set api_key in it, then restart X-Plane",
+            )
+        for leftover in _legacy_install_paths():
+            self._log(
+                "WARNING",
+                f"old 1.x install found at {leftover} — copy your settings to "
+                f"{_CONFIG_PATH.name} if you have not, then delete it: "
+                "two copies of the plugin may load",
+            )
         if self._bad_interval:
             self._log(
                 "WARNING",

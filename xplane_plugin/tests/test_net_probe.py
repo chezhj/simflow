@@ -44,15 +44,17 @@ class _ProbeTestBase(unittest.TestCase):
         sys.modules["xp"] = self.xp_stub
         sys.modules["XPPython3"] = types.ModuleType("XPPython3")
         sys.modules["XPPython3.xp"] = self.xp_stub
-        for name in ("xplane_plugin.xFlow.PI_xFlow", "PI_xFlow"):
+        for name in ("xplane_plugin.PI_xFlow.PI_xFlow", "PI_xFlow"):
             sys.modules.pop(name, None)
 
         spec = importlib.util.spec_from_file_location(
             "PI_xFlow",
-            pathlib.Path(__file__).parent.parent / "xFlow" / "PI_xFlow.py",
+            pathlib.Path(__file__).parent.parent / "PI_xFlow" / "PI_xFlow.py",
         )
         self.module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.module)
+        # The constructor would otherwise create a config.ini in the source tree.
+        self.module._ensure_config = lambda *a, **k: False
 
         with patch("configparser.ConfigParser.read"):
             self.plugin = self.module.PythonInterface()
