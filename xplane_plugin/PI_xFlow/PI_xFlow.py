@@ -83,9 +83,14 @@ class PythonInterface(
     # ── Logging helper ─────────────────────────────────────────────────────── #
 
     def _log(self, level: str, msg: str) -> None:
-        """Emit msg to X-Plane Log.txt only if level >= configured log_level."""
+        """
+        Emit msg to XPPython3Log.txt only if level >= configured log_level.
+
+        xp.log carries no severity of its own, so the level is part of the text:
+        "[xFlow] [ERROR] msg".
+        """
         if config.LEVELS.get(level, 0) >= self._log_level:
-            xp.log(f"[xFlow] {msg}")
+            xp.log(f"[xFlow] [{level}] {msg}")
 
     # ── XPPython3 lifecycle ────────────────────────────────────────────────── #
 

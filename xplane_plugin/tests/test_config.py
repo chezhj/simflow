@@ -99,14 +99,92 @@ class TestErrors(unittest.TestCase):
         self.assertEqual(self.errors.short_error(KeyError("k")), "KeyError: 'k'")
 
     def test_classify_error(self):
-        self.assertEqual(self.errors.classify_error(TimeoutError()), "request timed out")
+        self.assertEqual(
+            self.errors.classify_error(TimeoutError()), "request timed out (TimeoutError)"
+        )
 
         class ReadTimeout(Exception):
             pass
 
-        self.assertEqual(self.errors.classify_error(ReadTimeout()), "request timed out")
-        self.assertEqual(self.errors.classify_error(ConnectionRefusedError()), "could not reach backend")
+        self.assertEqual(
+            self.errors.classify_error(ReadTimeout()), "request timed out (ReadTimeout)"
+        )
+        self.assertEqual(
+            self.errors.classify_error(ConnectionRefusedError()),
+            "could not reach backend (ConnectionRefusedError)",
+        )
         self.assertEqual(self.errors.classify_error(ValueError("odd")), "request error: odd")
+
+    def test_the_headline_is_kept_so_the_log_can_still_be_searched(self):
+        out = self.errors.classify_error(ConnectionRefusedError(111, "Connection refused"))
+        self.assertTrue(out.startswith("could not reach backend ("), out)
+        self.assertIn("[Errno 111] Connection refused", out)
+
+    def test_root_cause_follows_the_chain_to_the_innermost_exception(self):
+        inner = ConnectionRefusedError(111, "Connection refused")
+        middle = RuntimeError("Failed to establish a new connection")
+        middle.__cause__ = inner
+        outer = ConnectionError("Max retries exceeded")
+        outer.__context__ = middle
+        self.assertIs(self.errors.root_cause(outer), inner)
+
+    def test_root_cause_follows_reason_and_exception_arguments(self):
+        # urllib3's MaxRetryError and urllib.error.URLError keep it in .reason;
+        # requests keeps the urllib3 error as its first argument.
+        class Retry(Exception):
+            def __init__(self, reason):
+                super().__init__("Max retries exceeded")
+                self.reason = reason
+
+        gai = OSError(-2, "Name or service not known")
+        self.assertIs(self.errors.root_cause(Retry(gai)), gai)
+        self.assertIs(self.errors.root_cause(ConnectionError(Retry(gai))), gai)
+        # A message string before the exception, as in ProxyError("...", OSError(...)).
+        self.assertIs(self.errors.root_cause(ConnectionError("Unable to connect to proxy", gai)), gai)
+
+    def test_root_cause_of_a_plain_exception_is_itself_and_a_cycle_ends(self):
+        plain = ValueError("x")
+        self.assertIs(self.errors.root_cause(plain), plain)
+        a, b = RuntimeError("a"), RuntimeError("b")
+        a.__cause__, b.__cause__ = b, a
+        self.assertIn(self.errors.root_cause(a), (a, b))
+
+    def test_the_object_repr_urllib3_puts_in_front_is_removed(self):
+        exc = OSError(
+            "<urllib3.connection.HTTPConnection object at 0x7f04f7a57380>: "
+            "Failed to establish a new connection: [Errno 111] Connection refused"
+        )
+        out = self.errors.describe_cause(exc)
+        self.assertNotIn("0x7f04", out)
+        self.assertEqual(out, "OSError: Failed to establish a new connection: [Errno 111] Connection refused")
+
+    def test_the_cause_is_bounded(self):
+        out = self.errors.describe_cause(OSError("x" * 500))
+        self.assertLessEqual(len(out), 121)
+        self.assertTrue(out.endswith("…"))
+
+    def test_a_real_refused_connection_through_requests_names_the_refusal(self):
+        """
+        The case this exists for: requests wraps a refused connection three
+        layers deep, and the first 120 characters are all pool-and-retry text.
+        A port that was just closed on loopback refuses without any network.
+        """
+        try:
+            import requests
+        except ImportError:
+            self.skipTest("requests not installed")
+        import socket
+
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        with self.assertRaises(requests.exceptions.ConnectionError) as ctx:
+            requests.get(f"http://127.0.0.1:{port}/", timeout=3, proxies={"http": None, "https": None})
+
+        out = self.errors.classify_error(ctx.exception)
+        self.assertTrue(out.startswith("could not reach backend ("), out)
+        self.assertIn("Connection refused", out)
+        self.assertNotIn("HTTPConnectionPool", out)
 
 
 class TestCommands(unittest.TestCase):

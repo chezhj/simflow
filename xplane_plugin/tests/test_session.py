@@ -290,6 +290,29 @@ class TestPostReportMiss(_SessionTestBase):
         self.assertIn("could not reach backend", self.logged())
 
 
+class TestLogLines(_SessionTestBase):
+    """xp.log has no severity of its own, so the level is in the text."""
+
+    def test_every_line_carries_its_level(self):
+        self.plugin._log_level = 0
+        for level in ("DEBUG", "INFO", "WARNING", "ERROR"):
+            self.plugin._log(level, "hello")
+        self.assertEqual(
+            [c.args[0] for c in self.xp.log.call_args_list],
+            [f"[xFlow] [{lvl}] hello" for lvl in ("DEBUG", "INFO", "WARNING", "ERROR")],
+        )
+
+    def test_a_failed_request_says_what_failed_underneath(self):
+        self.plugin._session_id = 5
+        exc = ConnectionError("Max retries exceeded")
+        exc.__context__ = ConnectionRefusedError(111, "Connection refused")
+        with patch.object(self.plugin, "_http_get", side_effect=exc):
+            self.plugin._fetch_session()
+        line = self.xp.log.call_args_list[-1].args[0]
+        self.assertTrue(line.startswith("[xFlow] [ERROR] could not reach backend ("), line)
+        self.assertIn("[Errno 111] Connection refused", line)
+
+
 class TestMixinsAreWiredIntoThePlugin(unittest.TestCase):
 
     def test_the_plugin_class_gets_its_methods_from_the_mixins(self):
