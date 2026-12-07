@@ -10,4 +10,6 @@ Modules:
   config    paths, version, config.ini and the limits derived from it
   errors    one-line descriptions of network errors for the log
   commands  X-Plane command registration
+  net       HTTP transport and the worker thread that serialises it (NetMixin)
+  session   the server calls: session lookup, state, check-next, report-miss (SessionMixin)
 """

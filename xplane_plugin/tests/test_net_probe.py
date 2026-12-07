@@ -80,7 +80,7 @@ class TestNetProbeReporting(_ProbeTestBase):
                              return_value=(200, {})), \
                 patch.object(self.module.PythonInterface, "_probe_fresh_get",
                              return_value=200), \
-                patch.object(self.module, "_USE_REQUESTS", False):
+                patch.object(self.module.net, "USE_REQUESTS", False):
             self.plugin._run_net_probe()
 
         out = self.logged()
@@ -101,7 +101,7 @@ class TestNetProbeReporting(_ProbeTestBase):
                              return_value=(200, {})), \
                 patch.object(self.module.PythonInterface, "_probe_fresh_get",
                              return_value=200), \
-                patch.object(self.module, "_USE_REQUESTS", False):
+                patch.object(self.module.net, "USE_REQUESTS", False):
             self.plugin._run_net_probe()
 
         self.assertNotIn("TLS handshake", self.logged())
@@ -117,7 +117,7 @@ class TestNetProbeReporting(_ProbeTestBase):
                              return_value=(200, {})), \
                 patch.object(self.module.PythonInterface, "_probe_fresh_get",
                              return_value=200), \
-                patch.object(self.module, "_USE_REQUESTS", False):
+                patch.object(self.module.net, "USE_REQUESTS", False):
             self.plugin._run_net_probe()
 
         out = self.logged()
@@ -180,7 +180,7 @@ class TestNetProbeFailsSafely(_ProbeTestBase):
                              side_effect=OSError("boom")), \
                 patch.object(self.module.PythonInterface, "_probe_fresh_get",
                              side_effect=OSError("boom")), \
-                patch.object(self.module, "_USE_REQUESTS", False):
+                patch.object(self.module.net, "USE_REQUESTS", False):
             self.plugin._run_net_probe()
 
         out = self.logged()
@@ -232,8 +232,8 @@ class TestPooledHttpSession(_ProbeTestBase):
 
     def test_session_is_built_once_and_reused(self):
         fake = MagicMock()
-        with patch.object(self.module, "requests") as req, \
-                patch.object(self.module, "_USE_REQUESTS", True):
+        with patch.object(self.module.net, "requests") as req, \
+                patch.object(self.module.net, "USE_REQUESTS", True):
             req.Session.return_value = fake
             first = self.plugin._http_session()
             second = self.plugin._http_session()
@@ -247,8 +247,8 @@ class TestPooledHttpSession(_ProbeTestBase):
         fake.get.return_value.json.return_value = {}
         fake.post.return_value.status_code = 200
         fake.post.return_value.json.return_value = {}
-        with patch.object(self.module, "requests") as req, \
-                patch.object(self.module, "_USE_REQUESTS", True):
+        with patch.object(self.module.net, "requests") as req, \
+                patch.object(self.module.net, "USE_REQUESTS", True):
             req.Session.return_value = fake
             self.plugin._http_get("https://example.test/", {})
             self.plugin._http_post_json("https://example.test/", {}, {"a": 1})
@@ -264,8 +264,8 @@ class TestPooledHttpSession(_ProbeTestBase):
         the retry is a nicety, the shared SSLContext is the fix.
         """
         fake = MagicMock()
-        with patch.object(self.module, "requests") as req, \
-                patch.object(self.module, "_USE_REQUESTS", True):
+        with patch.object(self.module.net, "requests") as req, \
+                patch.object(self.module.net, "USE_REQUESTS", True):
             req.Session.return_value = fake
             req.adapters.Retry.side_effect = AttributeError("no Retry")
             session = self.plugin._http_session()
@@ -274,7 +274,7 @@ class TestPooledHttpSession(_ProbeTestBase):
         self.assertEqual(fake.mount.call_count, 2)  # http:// and https://
 
     def test_no_session_without_requests(self):
-        with patch.object(self.module, "_USE_REQUESTS", False):
+        with patch.object(self.module.net, "USE_REQUESTS", False):
             self.assertIsNone(self.plugin._http_session())
 
     def test_close_is_safe_when_nothing_was_opened(self):
@@ -284,8 +284,8 @@ class TestPooledHttpSession(_ProbeTestBase):
 
     def test_close_drops_the_pool_so_the_next_call_rebuilds(self):
         fake = MagicMock()
-        with patch.object(self.module, "requests") as req, \
-                patch.object(self.module, "_USE_REQUESTS", True):
+        with patch.object(self.module.net, "requests") as req, \
+                patch.object(self.module.net, "USE_REQUESTS", True):
             req.Session.return_value = fake
             self.plugin._http_session()
             self.plugin._close_http_session()

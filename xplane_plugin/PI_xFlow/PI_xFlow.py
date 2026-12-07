@@ -37,7 +37,6 @@ Commands registered:
 
 from __future__ import annotations
 
-import json
 import queue
 import re
 import socket
@@ -48,23 +47,12 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from .xflow import commands, config, errors
+from .xflow import commands, config, errors, net, session
 from .xflow.xpapi import xp
 
 _ARRAY_RE = re.compile(r"^(.+)\[(\d+)\]$")
 
-try:
-    import requests
-
-    _USE_REQUESTS = True
-except ImportError:
-    _USE_REQUESTS = False
-
-# ── Plugin identity & version ──────────────────────────────────────────────── #
-
-# The version lives in version.txt (see xflow/config.py); the name is kept here
-# because it is what goes into every request's X-Plugin-Version header.
-PLUGIN_VERSION = config.PLUGIN_VERSION
+# ── Plugin identity ────────────────────────────────────────────────────────── #─────────────────────────────────────────────── #
 
 plugin_name = "xFlow"
 plugin_sig = "xppython3.xflow"
@@ -76,25 +64,14 @@ plugin_desc = "xFlow – X-Plane integration for SimFlow, the smart checklist"
 # and takes about two seconds when the backend is healthy.
 _PROBE_SAMPLES = 5
 
-# ── HTTP worker ────────────────────────────────────────────────────────────── #
-#
-# Bounded so a stalled network cannot grow the backlog without limit. Every
-# request carries timeout=5, so the worker can be blocked for at most that long
-# and the queue drains again; 8 slots is several ticks of headroom without
-# letting minutes of stale work accumulate.
-_WORK_QUEUE_MAX = 8
-# Slightly over the HTTP timeout, so a disable during an in-flight request
-# waits for it rather than abandoning it.
-_WORKER_JOIN_TIMEOUT = 6.0
-# Seconds between repeats of the backlog warning. Rate-limited by time rather
-# than by a flag: a queue oscillating between full and not-full resets a flag
-# on every successful put, which logged at the tick rate instead of once.
-_FULL_LOG_INTERVAL = 60.0
-
 # ── Plugin ─────────────────────────────────────────────────────────────────── #
 
 
-class PythonInterface:
+class PythonInterface(net.NetMixin, session.SessionMixin):
+    """
+    The plugin XPPython3 loads. Lifecycle, the flight loop, the commands and the
+    net probe live here; HTTP and the server calls are in xflow.net / xflow.session.
+    """
 
     def __init__(self):
         self._config_created = config.ensure_config()
@@ -109,10 +86,6 @@ class PythonInterface:
         self._dump_cmd = commands.CheckCommand(*commands.DUMP_WATCH, self._on_dump_watch)
         self._miss_cmd = commands.CheckCommand(*commands.REPORT_MISS, self._on_report_miss)
         self._probe_cmd = commands.CheckCommand(*commands.NET_PROBE, self._on_net_probe)
-
-        # Pooled HTTP connection, built on first use by _http_session() and
-        # dropped on disable. Touched only by the HTTP worker thread.
-        self._http_pool = None
 
         # Session state — populated by _fetch_session()
         self._session_id: int | None = None
@@ -159,97 +132,7 @@ class PythonInterface:
         self._post_error_count: int = 0
         self._post_skip_ticks: int = 0
 
-        # Serialise all HTTP work onto one daemon thread. Previously every
-        # caller spawned its own, including the flight loop, which meant a
-        # thread object allocated on X-Plane's main thread once per tick — and
-        # twice as often once the loop runs at 2 Hz.
-        self._lock = threading.Lock()
-        self._work: queue.Queue = queue.Queue(maxsize=_WORK_QUEUE_MAX)
-        self._worker: threading.Thread | None = None
-        self._last_full_log = 0.0
-
-        # State posts do not queue. The newest snapshot replaces whatever was
-        # waiting, and at most one state job sits in _work at a time. Queuing
-        # them FIFO meant a server slower than the tick rate put the plugin
-        # permanently behind, POSTing snapshots seconds out of date — worse
-        # than not posting at all, since the server acts on what it is sent.
-        self._pending_state: dict | None = None
-        self._state_queued = False
-
-    # ── Background HTTP worker ─────────────────────────────────────────────── #
-
-    def _submit(self, fn, *args) -> bool:
-        """
-        Hand work to the HTTP thread. Never blocks: this is called from the
-        flight loop, where blocking would stall a frame.
-
-        Returns False if the backlog is full and the work was dropped.
-
-        State posts do not come through here directly — see _submit_state,
-        which coalesces them so a slow server cannot build a backlog of stale
-        snapshots.
-        """
-        try:
-            self._work.put_nowait((fn, args))
-        except queue.Full:
-            now = time.monotonic()
-            if now - self._last_full_log >= _FULL_LOG_INTERVAL:
-                self._last_full_log = now
-                self._log(
-                    "WARNING",
-                    "HTTP backlog full — dropping work until it drains "
-                    f"(further reports suppressed for {int(_FULL_LOG_INTERVAL)}s)",
-                )
-            return False
-        return True
-
-    def _submit_state(self, snapshot: dict) -> None:
-        """
-        Offer the latest dataref snapshot to the HTTP thread.
-
-        Replaces any snapshot not yet sent rather than queueing behind it, and
-        keeps at most one state job in the queue. If the server is slower than
-        the tick rate the effect is that intermediate samples are skipped and
-        the one actually sent is always the newest — where a FIFO queue would
-        have sent every sample, each progressively more out of date.
-        """
-        with self._lock:
-            self._pending_state = snapshot
-            if self._state_queued:
-                return          # a job is already queued or running; it will
-                                # pick up this snapshot instead of the old one
-            self._state_queued = True
-
-        if not self._submit(self._run_pending_state):
-            with self._lock:
-                self._state_queued = False
-
-    def _run_pending_state(self) -> None:
-        """Post whatever the newest snapshot is at the moment this runs."""
-        with self._lock:
-            snapshot, self._pending_state = self._pending_state, None
-            self._state_queued = False
-        if snapshot is not None:
-            self._post_state(snapshot)
-
-    def _worker_loop(self) -> None:
-        """
-        Run submitted work in order until the sentinel arrives.
-
-        Every task is wrapped: an exception escaping here would end the thread
-        and silently stop all plugin HTTP for the rest of the session, with the
-        checklist simply never updating again and nothing to say why.
-        """
-        while True:
-            item = self._work.get()
-            if item is None:
-                return
-            fn, args = item
-            try:
-                fn(*args)
-            except Exception as exc:  # pylint: disable=broad-except
-                name = getattr(fn, "__name__", repr(fn))
-                self._log("ERROR", f"background task {name} failed: {exc!r}")
+        self._init_net()
 
     # ── Logging helper ─────────────────────────────────────────────────────── #
 
@@ -300,7 +183,7 @@ class PythonInterface:
         # coalescing flags go with it — a _state_queued left True by a disable
         # would refer to a job in the discarded queue, and every state post
         # after re-enable would be skipped as already-queued.
-        self._work = queue.Queue(maxsize=_WORK_QUEUE_MAX)
+        self._work = queue.Queue(maxsize=net.WORK_QUEUE_MAX)
         with self._lock:
             self._pending_state = None
             self._state_queued = False
@@ -323,7 +206,7 @@ class PythonInterface:
                 # The thread is a daemon and will not outlive X-Plane, so a
                 # full queue here is not worth draining to make room.
                 pass
-            worker.join(timeout=_WORKER_JOIN_TIMEOUT)
+            worker.join(timeout=net.WORKER_JOIN_TIMEOUT)
 
         # After the worker has stopped, so nothing is mid-request. A new
         # session is built lazily on the next enable; keeping this one would
@@ -582,7 +465,7 @@ class PythonInterface:
 
         self._log("INFO", f"=== net probe: {host}:{port} "
                           f"({_PROBE_SAMPLES} samples per stage) ===")
-        self._log("INFO", f"  transport: {'requests' if _USE_REQUESTS else 'urllib'}")
+        self._log("INFO", f"  transport: {'requests' if net.USE_REQUESTS else 'urllib'}")
 
         def resolve():
             return socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
@@ -663,7 +546,7 @@ class PythonInterface:
         if self._api_key and self._api_key != config.PLACEHOLDER:
             headers = {
                 "Authorization": f"Bearer {self._api_key}",
-                "X-Plugin-Version": PLUGIN_VERSION,
+                "X-Plugin-Version": config.PLUGIN_VERSION,
             }
             self._probe_stage(
                 "GET /api/plugin/session/ pooled",
@@ -682,8 +565,8 @@ class PythonInterface:
         Only the probe uses this. It is what the plugin did before pooling, so
         keeping it is the only way to show, on the sim PC, what pooling bought.
         """
-        if _USE_REQUESTS:
-            return requests.get(url, headers=headers, timeout=5)
+        if net.USE_REQUESTS:
+            return net.requests.get(url, headers=headers, timeout=5)
         req = urllib.request.Request(url, method="GET", headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=5) as resp:
@@ -692,337 +575,3 @@ class PythonInterface:
         except urllib.error.HTTPError as exc:
             return exc.code
 
-    # ── HTTP workers (daemon threads) ──────────────────────────────────────── #
-
-    def _post_report_miss(self) -> None:
-        if not self._api_key or self._api_key == config.PLACEHOLDER:
-            self._log("ERROR", "api_key not set — edit config.ini")
-            return
-
-        with self._lock:
-            session_id = self._session_id
-        if session_id is None:
-            self._log("WARNING", "report_miss: no active session")
-            return
-
-        url = self._backend_url.rstrip("/") + "/api/plugin/report-miss/"
-        headers = {
-            "Authorization": f"Bearer {self._api_key}",
-            "Content-Type": "application/json",
-            "X-Plugin-Version": PLUGIN_VERSION,
-        }
-
-        self._log("DEBUG", f"POST {url}")
-        try:
-            status, data = self._http_post_json(url, headers, {"session_id": session_id})
-        except Exception as exc:
-            self._log("ERROR", errors.classify_error(exc))
-            return
-
-        self._log("DEBUG", f"report-miss response status {status}")
-
-        if status == 200:
-            self._log("INFO", f"rule miss reported (report_id={data.get('report_id')})")
-        elif status == 204:
-            self._log("INFO", "report_miss: procedure complete, nothing to report")
-        elif status == 401:
-            self._log("ERROR", "authentication failed — check api_key in config.ini")
-        elif status == 404:
-            self._log("INFO", "report_miss: no active session or phase")
-        elif status == 422:
-            self._log("WARNING", f"report_miss: {data.get('detail', 'no cached state')}")
-        else:
-            self._log("INFO", f"report_miss: unexpected status {status}")
-
-    def _fetch_session(self) -> None:
-        """
-        GET /api/plugin/session/ — discover active session id on startup.
-        Retries silently; the flight loop simply does nothing until session_id
-        is set. Called again automatically when state POST returns 404.
-        """
-        if not self._api_key or self._api_key == config.PLACEHOLDER:
-            self._log("ERROR", "api_key not set — edit config.ini")
-            return
-
-        url = self._backend_url.rstrip("/") + "/api/plugin/session/"
-        headers = {
-            "Authorization": f"Bearer {self._api_key}",
-            "X-Plugin-Version": PLUGIN_VERSION,
-        }
-
-        self._log("DEBUG", f"GET {url}")
-        try:
-            status, body = self._http_get(url, headers)
-        except Exception as exc:
-            self._log("ERROR", errors.classify_error(exc))
-            return
-
-        self._log("DEBUG", f"session response status {status}")
-
-        if status == 200:
-            plugin_status = body.get("plugin_status", "ok")
-
-            if plugin_status == "blocked":
-                self._log(
-                    "ERROR",
-                    f"plugin v{PLUGIN_VERSION} is too old — server has blocked it. "
-                    f"Download the latest version: {body.get('update_url', '')}",
-                )
-                with self._lock:
-                    self._blocked = True
-                return
-
-            if plugin_status == "warn":
-                self._log(
-                    "WARNING",
-                    f"plugin v{PLUGIN_VERSION} is outdated — consider updating: "
-                    f"{body.get('update_url', '')}",
-                )
-
-            new_id = body.get("session_id")
-            with self._lock:
-                self._blocked = False
-                if new_id != self._session_id:
-                    self._log(
-                        "INFO",
-                        f"session changed {self._session_id} → {new_id}, resetting watch list",
-                    )
-                    self._missing_drefs.clear()
-                    self._session_id = new_id
-                    self._watch = []
-                    self._drefs = {}
-                    self._last_values = {}
-                else:
-                    self._session_id = new_id
-
-            aircraft = body.get("aircraft_type", "")
-            content_ver = body.get("content_version", "")
-            self._log(
-                "INFO",
-                f"connected — {aircraft} SOP v{content_ver} "
-                f"| plugin v{PLUGIN_VERSION} | session {self._session_id} "
-                f"| phase: {body.get('active_phase')}",
-            )
-        elif status == 404:
-            self._log(
-                "INFO", "no active session — waiting for pilot to start checklist"
-            )
-        elif status == 401:
-            self._log("ERROR", "authentication failed — check api_key in config.ini")
-        else:
-            self._log("INFO", f"session lookup returned {status}")
-
-    def _post_state(self, state: dict[str, float]) -> None:
-        """
-        POST /api/plugin/state/ with current dataref values.
-        Updates the watch list from the server response.
-        On 404, clears session_id so _fetch_session is retried next loop.
-        """
-        with self._lock:
-            session_id = self._session_id
-
-        if session_id is None:
-            return
-
-        url = self._backend_url.rstrip("/") + "/api/plugin/state/"
-        headers = {
-            "Authorization": f"Bearer {self._api_key}",
-            "Content-Type": "application/json",
-            "X-Plugin-Version": PLUGIN_VERSION,
-        }
-        body = {"session_id": session_id, "datarefs": state}
-
-        self._log("DEBUG", f"POST {url}")
-        started = time.monotonic()
-        try:
-            status, data = self._http_post_json(url, headers, body)
-        except Exception as exc:
-            with self._lock:
-                self._post_error_count += 1
-                n = self._post_error_count
-                backoff = min(10 * (2 ** (n - 1)), 60)  # 10 → 20 → 40 → 60s cap
-                self._post_skip_ticks = config.ticks_for(backoff, self._loop_interval)
-            self._log(
-                "ERROR", f"{errors.classify_error(exc)} — retry in {backoff}s (error #{n})"
-            )
-            return
-
-        # The round trip, so a backlog can be diagnosed from the log instead
-        # of inferred. At 2 Hz anything approaching 500 ms means the worker
-        # cannot keep up and snapshots are being coalesced away.
-        self._log(
-            "DEBUG",
-            f"state response status {status} in "
-            f"{(time.monotonic() - started) * 1000:.0f} ms",
-        )
-
-        if status == 200:
-            newly_checked = data.get("checked", [])
-            new_watch = data.get("watch", [])
-            if newly_checked:
-                self._log("DEBUG", f"auto-checked items: {newly_checked}")
-            with self._lock:
-                if self._post_error_count > 0:
-                    self._log("INFO", "connection restored after network errors")
-                    self._post_error_count = 0
-                    self._post_skip_ticks = 0
-                if new_watch != self._watch:
-                    self._watch = new_watch
-                    # Clear stale dref handles for paths no longer watched
-                    self._drefs = {
-                        p: v for p, v in self._drefs.items() if p in new_watch
-                    }
-                    self._missing_drefs.clear()
-        elif status == 401:
-            self._log("ERROR", "authentication failed — check api_key in config.ini")
-        elif status == 404:
-            self._log("INFO", "session expired — re-fetching session")
-            with self._lock:
-                self._session_id = None
-            self._submit(self._fetch_session)
-        else:
-            self._log("INFO", f"unexpected status {status}")
-
-    def _post_check_next(self) -> None:
-        if not self._api_key or self._api_key == config.PLACEHOLDER:
-            self._log("ERROR", "api_key not set — edit config.ini")
-            return
-
-        url = self._backend_url.rstrip("/") + "/api/plugin/check-next/"
-        headers = {
-            "Authorization": f"Bearer {self._api_key}",
-            "X-Plugin-Version": PLUGIN_VERSION,
-        }
-
-        self._log("DEBUG", f"POST {url}")
-
-        try:
-            status, _ = self._http_post_json(url, headers, None)
-        except Exception as exc:
-            self._log("ERROR", errors.classify_error(exc))
-            return
-
-        self._log("DEBUG", f"check-next response status {status}")
-
-        if status == 200:
-            pass  # success — visible at DEBUG via the line above
-        elif status == 204:
-            self._log("INFO", "phase complete — nothing left to check")
-        elif status == 401:
-            self._log("ERROR", "authentication failed — check api_key in config.ini")
-        elif status == 404:
-            self._log("INFO", "no active flight session")
-        else:
-            self._log("INFO", f"unexpected status {status}")
-
-    # ── HTTP primitives ────────────────────────────────────────────────────── #
-
-    def _http_session(self):
-        """
-        The shared requests.Session, created on first use.
-
-        Measured on the sim PC with xFlow/net_probe. requests.get() at module
-        level builds a new Session, pool and connection for every call, and
-        that setup cost 438-454 ms while DNS, TCP, the TLS handshake and
-        SSLContext creation together accounted for only 109-126 ms of it. The
-        remaining ~340 ms moves no packets and is unidentified; the likeliest
-        candidate is urllib3 loading certifi's CA bundle — a ~290 KB PEM
-        parsed per connection, which the probe's SSLContext stage does not
-        cover because ssl.create_default_context() reads the OS trust store
-        instead. Pooling makes the question moot: whatever it is, it is paid
-        once per session rather than twice a second.
-
-        Effect on the sim PC, same probe: 563-594 ms unpooled against
-        125-140 ms pooled.
-
-        Only the HTTP worker thread calls this, so it needs no lock.
-        """
-        if not _USE_REQUESTS:
-            return None
-        if self._http_pool is None:
-            self._http_pool = requests.Session()
-            # requests defaults to max_retries=0. The plugin polls every half
-            # second, so the connection is normally too busy to go stale — but
-            # it does idle out during an error backoff or between flights, and
-            # without a retry the first call afterwards fails and triggers a
-            # 10 s backoff of its own. One connect retry absorbs that.
-            try:
-                adapter = requests.adapters.HTTPAdapter(
-                    pool_connections=1,
-                    pool_maxsize=2,
-                    max_retries=requests.adapters.Retry(
-                        total=None, connect=1, read=0, status=0,
-                        redirect=0, other=0,
-                    ),
-                )
-            except Exception:
-                # An older requests without Retry re-exported: pooling is the
-                # part worth having, so keep it and go without the retry.
-                adapter = requests.adapters.HTTPAdapter(
-                    pool_connections=1, pool_maxsize=2
-                )
-            self._http_pool.mount("https://", adapter)
-            self._http_pool.mount("http://", adapter)
-        return self._http_pool
-
-    def _close_http_session(self) -> None:
-        """Drop the pooled connection. Safe to call when none was opened."""
-        session, self._http_pool = self._http_pool, None
-        if session is not None:
-            try:
-                session.close()
-            except Exception:
-                pass
-
-    def _http_get(self, url: str, headers: dict) -> tuple[int, dict]:
-        """GET url. Returns (status_code, parsed_json_body)."""
-        session = self._http_session()
-        if session is not None:
-            resp = session.get(url, headers=headers, timeout=5)
-            try:
-                body = resp.json()
-            except Exception:
-                body = {}
-            return resp.status_code, body
-
-        req = urllib.request.Request(url, method="GET", headers=headers)
-        try:
-            with urllib.request.urlopen(req, timeout=5) as resp:
-                raw = resp.read()
-                try:
-                    body = json.loads(raw)
-                except Exception:
-                    body = {}
-                return resp.status, body
-        except urllib.error.HTTPError as exc:
-            return exc.code, {}
-
-    def _http_post_json(self, url: str, headers: dict, body) -> tuple[int, dict]:
-        """
-        POST url with optional JSON body.
-        Returns (status_code, parsed_json_body).
-        Raises on network/timeout errors.
-        """
-        session = self._http_session()
-        if session is not None:
-            resp = session.post(url, headers=headers, json=body, timeout=5)
-            try:
-                data = resp.json()
-            except Exception:
-                data = {}
-            return resp.status_code, data
-
-        payload = json.dumps(body).encode() if body is not None else b""
-        h = dict(headers)
-        h.setdefault("Content-Type", "application/json")
-        req = urllib.request.Request(url, method="POST", headers=h, data=payload)
-        try:
-            with urllib.request.urlopen(req, timeout=5) as resp:
-                raw = resp.read()
-                try:
-                    data = json.loads(raw)
-                except Exception:
-                    data = {}
-                return resp.status, data
-        except urllib.error.HTTPError as exc:
-            return exc.code, {}

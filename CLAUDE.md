@@ -225,7 +225,7 @@ Detects which of 11 phases the aircraft is in (stand … on block). Display only
 
 The plugin is a folder that users copy to `PythonPlugins/` (or that the SkunkCrafts Updater keeps current), shipped exactly as tracked. See `docs/RELEASE.md` §2 and `design-decisions/20261206-plugin-folder-layout.md`.
 
-- `PI_xFlow.py` is the entry point XPPython3 loads; it uses relative imports (`from .xflow import config`), so it must load as the package `PythonPlugins.PI_xFlow.PI_xFlow`. `xflow/` holds the modules. Take `xp` from `xflow.xpapi`, never import `XPPython3` anywhere else.
+- `PI_xFlow.py` is the entry point XPPython3 loads; it uses relative imports (`from .xflow import config`), so it must load as the package `PythonPlugins.PI_xFlow.PI_xFlow`. `xflow/` holds the modules. Take `xp` from `xflow.xpapi`, never import `XPPython3` anywhere else. `PythonInterface` is assembled from mixins (`xflow.net.NetMixin`, `xflow.session.SessionMixin`): methods stay `self._x`, they share state through `self`, and each mixin's docstring lists what it expects from the class. State owned by a mixin is created in its `_init_*` method, called from `__init__`.
 - `version.txt` is the only place the plugin version is written (`scripts/bump_plugin.py` does it).
 - **Any change to a file in the folder needs `python scripts/make_plugin_depot.py` in the same PR** (`git add` new files first); CI runs it with `--check`. Merging publishes nothing: only a `plugin-v*` tag moves the `plugin-release` branch the updater reads.
 - `config.ini` is the user's file: gitignored, created from `config.ini.example` on first run, never in the depot.
