@@ -4,7 +4,9 @@ the manual check-next, and rule-miss reports.
 
 SessionMixin is mixed into PythonInterface. It runs on the HTTP worker thread
 (see net.py) and expects PythonInterface to provide `_log`, `_lock`,
-`_http_get` / `_http_post_json` and the plugin's session and watch-list state.
+`_http_get` / `_http_post_json` and the watch-list state of FlightLoopMixin.
+Its own state (session id, blocked flag, error back-off) is created by
+`_init_session()`.
 """
 
 from __future__ import annotations
@@ -15,6 +17,22 @@ from . import config, errors
 
 
 class SessionMixin:
+
+    def _init_session(self) -> None:
+        # Session state — populated by _fetch_session()
+        self._session_id: int | None = None
+        # Set to True when the server rejects this plugin version as too old.
+        # The flight loop stops all activity until the plugin is updated.
+        self._blocked: bool = False
+
+        # Exponential backoff for state POST network errors.
+        # _post_error_count counts consecutive failures; _post_skip_ticks is the
+        # number of flight-loop ticks to skip before spawning the next POST.
+        # Schedule: 10s → 20s → 40s → 60s cap. Resets to 0 on first success.
+        # Written by _post_state (background thread), read+decremented by
+        # _flight_loop (XP main thread) — both under _lock.
+        self._post_error_count: int = 0
+        self._post_skip_ticks: int = 0
 
     def _post_report_miss(self) -> None:
         if not self._api_key or self._api_key == config.PLACEHOLDER:

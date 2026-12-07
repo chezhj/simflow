@@ -12,4 +12,6 @@ Modules:
   commands  X-Plane command registration
   net       HTTP transport and the worker thread that serialises it (NetMixin)
   session   the server calls: session lookup, state, check-next, report-miss (SessionMixin)
+  flightloop  reading the watched datarefs every tick, the session retry timers (FlightLoopMixin)
+  probe     the net_probe command: DNS / TCP / TLS / HTTP timings (ProbeMixin)
 """

@@ -3,6 +3,7 @@ Tests for the stateless modules of the plugin package: xflow.config (settings),
 xflow.errors and xflow.commands. None of them needs the plugin object.
 """
 
+import importlib
 import pathlib
 import tempfile
 import unittest
@@ -84,7 +85,9 @@ class TestTicksFor(unittest.TestCase):
 class TestErrors(unittest.TestCase):
 
     def setUp(self):
-        self.errors = _load()[0].errors
+        module, _ = _load()
+        # Not an attribute of the entry module: it does not use errors itself.
+        self.errors = importlib.import_module(module.__package__ + ".xflow.errors")
 
     def test_short_error_is_one_bounded_line(self):
         out = self.errors.short_error(ValueError("x" * 500))
