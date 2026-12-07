@@ -64,6 +64,41 @@ def legacy_install_paths() -> list[Path]:
     return [p for p in (plugins_dir / "PI_xFlow.py", plugins_dir / "xFlow") if p.exists()]
 
 
+def legacy_install_warning() -> str | None:
+    """
+    One warning line for whatever is left of the 1.x install, or None.
+
+    The two leftovers are not the same problem, so the line says only what
+    applies. The old PI_xFlow.py has the same module name as this folder, so
+    X-Plane may load it instead. The old xFlow/ folder only holds the old
+    config.ini: nothing loads it, but the api_key may still be only there.
+    It is one warning and always a warning: the situation is temporary, and
+    the plugin does nothing without a key anyway.
+    """
+    found = legacy_install_paths()
+    if not found:
+        return None
+    has_file = any(p.name != "xFlow" for p in found)
+    has_folder = any(p.name == "xFlow" for p in found)
+
+    steps = []
+    if has_folder:
+        steps.append(f"copy api_key from xFlow/config.ini into {CONFIG_PATH.name} if you have not")
+    steps.append("delete it" if len(found) == 1 else "delete them")
+    message = (
+        "old 1.x install found at "
+        + " and ".join(str(p) for p in found)
+        + " — "
+        + ", then ".join(steps)
+    )
+    if has_file:
+        message += (
+            ": PI_xFlow.py has the same name as this plugin folder, "
+            "so X-Plane may load either one"
+        )
+    return message
+
+
 PLUGIN_VERSION = load_version()
 
 # ── Config sentinel ────────────────────────────────────────────────────────── #

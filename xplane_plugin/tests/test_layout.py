@@ -152,15 +152,45 @@ class TestLegacyInstallWarning(unittest.TestCase):
         self.assertEqual(self.module.config.legacy_install_paths(), [])
         self.assertNotIn("old 1.x install", self._enable())
 
-    def test_the_old_single_file_is_reported(self):
-        (self.plugins / "PI_xFlow.py").write_text("", encoding="utf-8")
-        out = self._enable()
-        self.assertRegex(out, r"old 1\.x install found at .*PI_xFlow\.py")
+    def _lines(self, **kwargs):
+        self._enable(**kwargs)
+        return [c.args[0] for c in self.xp.log.call_args_list if "old 1.x install" in c.args[0]]
 
-    def test_the_old_settings_folder_is_reported(self):
+    def test_the_old_single_file_is_reported_as_a_name_clash(self):
+        (self.plugins / "PI_xFlow.py").write_text("", encoding="utf-8")
+        (line,) = self._lines()
+        self.assertRegex(line, r"old 1\.x install found at .*PI_xFlow\.py")
+        self.assertIn("delete it", line)
+        self.assertIn("same name", line)
+        # Its settings are in the other leftover, not in this one.
+        self.assertNotIn("api_key", line)
+
+    def test_the_old_settings_folder_is_reported_without_claiming_a_clash(self):
         (self.plugins / "xFlow").mkdir()
-        out = self._enable()
-        self.assertTrue(re.search(r"old 1\.x install found at .*xFlow", out), out)
+        (line,) = self._lines()
+        self.assertRegex(line, r"old 1\.x install found at .*xFlow")
+        self.assertIn("copy api_key from xFlow/config.ini into config.ini if you have not", line)
+        self.assertIn("then delete it", line)
+        # Nothing loads this folder, so it must not say two plugins may load.
+        self.assertNotIn("either one", line)
+        self.assertNotIn("same name", line)
+
+    def test_both_leftovers_are_one_warning_that_names_both(self):
+        (self.plugins / "PI_xFlow.py").write_text("", encoding="utf-8")
+        (self.plugins / "xFlow").mkdir()
+        (line,) = self._lines()
+        self.assertRegex(line, r"PI_xFlow\.py and .*xFlow")
+        self.assertIn("copy api_key", line)
+        self.assertIn("delete them", line)
+        self.assertIn("same name", line)
+
+    def test_the_leftover_warning_is_a_warning(self):
+        (self.plugins / "PI_xFlow.py").write_text("", encoding="utf-8")
+        (line,) = self._lines()
+        self.assertTrue(line.startswith("[xFlow] [WARNING] "), line)
+
+    def test_nothing_left_over_is_no_warning(self):
+        self.assertIsNone(self.module.config.legacy_install_warning())
 
     def test_a_freshly_created_config_tells_the_user_to_set_the_key(self):
         out = self._enable(config_created=True)
