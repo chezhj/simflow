@@ -58,7 +58,7 @@ an update.
 > X-Plane closed: copy `PythonPlugins/xFlow/config.ini` to
 > `PythonPlugins/PI_xFlow/config.ini`, then delete `PythonPlugins/PI_xFlow.py`
 > and the old `PythonPlugins/xFlow/` folder. Leaving them can load two copies
-> of the plugin; the new one warns in `Log.txt` if it finds them.
+> of the plugin; the new one warns in `XPPython3Log.txt` if it finds them.
 
 **3. Paste your API key.** Start X-Plane once so the plugin creates
 `PI_xFlow/config.ini`, then generate a key on your SimFlow profile page and put
@@ -95,7 +95,7 @@ rule and the dataref values at that moment, which is what a fix needs.
 ## Troubleshooting
 
 **The dot stays grey.** Check `api_key` and `backend_url` in `config.ini`, and
-look in `Log.txt` / `XPPython3Log.txt` for lines starting `[xFlow]`. An
+look in `XPPython3Log.txt` (in the X-Plane folder, next to `Log.txt`) for lines starting `[xFlow]`. An
 authentication failure says so explicitly.
 
 **"Update your plugin" banner.** Your plugin is a minor version behind the

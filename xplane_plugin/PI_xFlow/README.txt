@@ -57,7 +57,7 @@ closed:
   3. Delete the old PythonPlugins/xFlow/ folder.
 
 Leaving the old files in place can load two copies of the plugin. The new one
-logs a warning in Log.txt if it finds them.
+logs a warning in XPPython3Log.txt if it finds them.
 
 Source & releases
 -----------------

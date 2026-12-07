@@ -70,7 +70,7 @@ class FlightLoopMixin:
                 # loads after the plugin registers its datarefs late, and a
                 # negative cache would mean never picking them up. But the
                 # warning is emitted once per path — at 2 Hz an unresolvable
-                # dataref would otherwise fill Log.txt at two lines a second
+                # dataref would otherwise fill XPPython3Log.txt at two lines a second
                 # for the whole flight.
                 if lookup_name not in self._missing_drefs:
                     self._missing_drefs.add(lookup_name)

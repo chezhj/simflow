@@ -246,7 +246,7 @@ class TestDataRefTypeCaching(_PluginTestBase):
     def test_a_missing_dataref_is_reported_once_not_every_tick(self):
         """
         At 2 Hz an unresolvable dataref would otherwise put two lines a second
-        into Log.txt for the length of the flight.
+        into XPPython3Log.txt for the length of the flight.
         """
         xp = self.xp_stub
         xp.findDataRef.return_value = None
