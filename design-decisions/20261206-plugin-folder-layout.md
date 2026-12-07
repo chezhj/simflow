@@ -1,7 +1,7 @@
 # ADR-006: The xFlow plugin is a folder, updated through SkunkCrafts
 
 **Date**: 2026-12-06
-**Status**: Accepted (phase 1 built; phase 2, the module split, is not started)
+**Status**: Accepted (phase 1 and phase 2, the module split, are built)
 **Deciders**: h (project owner)
 
 ## Context
@@ -63,7 +63,7 @@ branch) already ships this way, and its layout is the template.
 - The updater's own format (names, CRC32 in decimal) is taken from the
   reference repo, not from published documentation, which was not reachable from this session.
 
-## Phase 2: splitting `PI_xFlow.py` (in progress)
+## Phase 2: splitting `PI_xFlow.py` (done)
 
 Decided with the owner: **mixins per concern** (methods stay `self._x`, so the
 tests keep reading `plugin._work` and friends and the threaded code moves
@@ -76,7 +76,14 @@ lowercase; `xFlow` would be confusing next to the 1.x `PythonPlugins/xFlow/`).
 2. HTTP and server calls: `net.NetMixin` (worker queue, pooled HTTP) and
    `session.SessionMixin`. The module is `net`, not `http`, so it does not
    share a name with the standard library's `http`.
-3. Next: the flight loop and the net probe.
+3. Done: `flightloop.FlightLoopMixin` (dataref reading and the tick) and
+   `probe.ProbeMixin` (the net probe). The entry file keeps only the lifecycle
+   and the command handlers (213 lines, from 1,218). Each mixin creates the
+   state it owns in its own `_init_*` (`_init_net`, `_init_session`,
+   `_init_flightloop`), so the tests in `test_composition.py` can show which
+   mixin owns what. The moved bodies are identical to the originals apart from
+   two renamed module constants (`ARRAY_RE`, `PROBE_SAMPLES`), checked with an
+   AST comparison.
 
 Components with explicit dependencies were considered and rejected for now: the
 shared lock and state in threaded code cannot be run without X-Plane here.

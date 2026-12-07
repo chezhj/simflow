@@ -66,7 +66,7 @@ class TestNetProbeReporting(_ProbeTestBase):
         ]
         return (
             patch.object(socket, "getaddrinfo", return_value=addrinfo),
-            patch.object(self.module, "socket", wraps=socket),
+            patch.object(self.module.probe, "socket", wraps=socket),
         )
 
     def test_reports_every_stage(self):
@@ -75,7 +75,7 @@ class TestNetProbeReporting(_ProbeTestBase):
         with patch.object(socket, "getaddrinfo", return_value=[
             (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.0.2.1", 443))
         ]), patch.object(socket, "socket", return_value=fake_sock), \
-                patch.object(self.module.ssl, "create_default_context"), \
+                patch.object(self.module.probe.ssl, "create_default_context"), \
                 patch.object(self.module.PythonInterface, "_http_get",
                              return_value=(200, {})), \
                 patch.object(self.module.PythonInterface, "_probe_fresh_get",
@@ -112,7 +112,7 @@ class TestNetProbeReporting(_ProbeTestBase):
         with patch.object(socket, "getaddrinfo", return_value=[
             (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.0.2.1", 443))
         ]), patch.object(socket, "socket", return_value=MagicMock()), \
-                patch.object(self.module.ssl, "create_default_context"), \
+                patch.object(self.module.probe.ssl, "create_default_context"), \
                 patch.object(self.module.PythonInterface, "_http_get",
                              return_value=(200, {})), \
                 patch.object(self.module.PythonInterface, "_probe_fresh_get",
@@ -175,7 +175,7 @@ class TestNetProbeFailsSafely(_ProbeTestBase):
         with patch.object(socket, "getaddrinfo", return_value=[
             (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.0.2.1", 443))
         ]), patch.object(socket, "socket", return_value=MagicMock()), \
-                patch.object(self.module.ssl, "create_default_context"), \
+                patch.object(self.module.probe.ssl, "create_default_context"), \
                 patch.object(self.module.PythonInterface, "_http_get",
                              side_effect=OSError("boom")), \
                 patch.object(self.module.PythonInterface, "_probe_fresh_get",
