@@ -1358,7 +1358,7 @@ class TestProfileUsesSimTemperatureWhenConnected(TestCase):
         self.zero_to_ten = Attribute.objects.create(title="ZeroToTen", order=2)
         self.fs = FlightSession.objects.create(
             last_plugin_contact=datetime.now(tz=timezone.utc),
-            last_datarefs={"sim/weather/temperature_sealevel_c": 5},
+            last_datarefs={"sim/weather/aircraft/temperature_ambient_deg_c": 5},
         )
         session = self.client.session
         session["flight_session_key"] = self.fs.session_key

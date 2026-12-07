@@ -11,7 +11,7 @@ from django.urls import reverse
 from checklist.models import Attribute, FlightSession, FlightSessionAttribute
 from checklist.tests.testFactories import AttributeFactory, ProcedureFactory
 
-TEMP = "sim/weather/temperature_sealevel_c"
+TEMP = "sim/weather/aircraft/temperature_ambient_deg_c"
 AGL = "sim/flightmodel/position/y_agl"
 
 BELOW_ZERO = {"all": [{"dataref": TEMP, "op": "lt", "value": 0}]}
@@ -102,7 +102,7 @@ class TestPromptMessage(TransitionTestBase):
 
     def test_observed_value_is_filled_into_the_message(self):
         Attribute.objects.filter(pk=self.attr.pk).update(
-            prompt_message="Temperature is now {temperature_sealevel_c:.0f} °C"
+            prompt_message="Temperature is now {temperature_ambient_deg_c:.0f} °C"
         )
         self.set_datarefs({TEMP: -2.4, AGL: 0})
         self.assertEqual(self.prompt()["prompt_message"], "Temperature is now -2 °C")
@@ -113,10 +113,10 @@ class TestPromptMessage(TransitionTestBase):
 
     def test_malformed_template_falls_back_to_the_raw_message(self):
         Attribute.objects.filter(pk=self.attr.pk).update(
-            prompt_message="Temperature {temperature_sealevel_c:.0f"
+            prompt_message="Temperature {temperature_ambient_deg_c:.0f"
         )
         self.set_datarefs({TEMP: -3, AGL: 0})
-        self.assertEqual(self.prompt()["prompt_message"], "Temperature {temperature_sealevel_c:.0f")
+        self.assertEqual(self.prompt()["prompt_message"], "Temperature {temperature_ambient_deg_c:.0f")
 
     def test_unknown_placeholder_stays_readable(self):
         Attribute.objects.filter(pk=self.attr.pk).update(prompt_message="Wind {wind}")
