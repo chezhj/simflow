@@ -323,7 +323,7 @@ Two attribute modes:
 
 **Gate (`Attribute.live_rule_gate`):** an optional rule that must be true before `live_rule` is considered at all. The temperature attributes (Anti-Ice, 0–10 °C) gate on being on the ground (`y_agl < 152`): in flight the temperature keeps changing but the icing procedures no longer depend on it, so nothing is prompted. An attribute is also left alone when any dataref its rule or gate needs is missing from the snapshot (no sim data). Without this, a false rule on an already-active attribute read as "conditions ended" and prompted to deactivate it. The gate's datarefs are added to the plugin's watch list.
 
-**The dialog:** one dialog per navigation, however many attributes changed. It states the current conditions once (`prompt_message`, with observed values filled in through placeholders named after the last segment of a dataref, e.g. `Temperature is now {temperature_sealevel_c:.0f} °C`), lists what *Match conditions* would activate or deactivate, and offers exactly two choices:
+**The dialog:** one dialog per navigation, however many attributes changed. It states the current conditions once (`prompt_message`, with observed values filled in through placeholders named after the last segment of a dataref, e.g. `Temperature is now {temperature_ambient_deg_c:.0f} °C`), lists what *Match conditions* would activate or deactivate, and offers exactly two choices:
 
 | Choice | Effect |
 | --- | --- |

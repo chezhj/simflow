@@ -5,9 +5,9 @@
     "fields": {
       "name": "Boeing 737-800",
       "icao_code": "B738",
-      "content_version": "1.8.3",
-      "release_notes": "- Approach Procedure: opens by itself when the FMC route distance to the destination drops below 15 nm (airborne, not landed), and moves on to the Landing Checklist when finished\n- Preflight: Landing ALT now says to set the arrival airport altitude (it said departure)\n- Start Sim: new last item, X-Plane. It checks itself off as soon as the SimFlow plugin is connected",
-      "updated_at": "2026-12-06T12:00:00.000000Z",
+      "content_version": "1.8.4",
+      "release_notes": "- Anti-Ice (\u22640\u00b0C) and 0\u00b0C \u2013 10\u00b0C Conditions: the sim temperature is now the outside air temperature at the aircraft, not the sea-level temperature. At a high airfield the bands now switch at the field's real temperature (about 3 \u00b0C colder than sea level at 1,500 ft). X-Plane 12.0 or later",
+      "updated_at": "2026-12-07T22:37:32.649545Z",
       "phase_signals": {
         "ground_speed_kt": {
           "dataref": "sim/flightmodel/position/groundspeed",
@@ -484,7 +484,7 @@
       "live_rule": {
         "all": [
           {
-            "dataref": "sim/weather/temperature_sealevel_c",
+            "dataref": "sim/weather/aircraft/temperature_ambient_deg_c",
             "op": "lt",
             "value": 0
           }
@@ -500,7 +500,7 @@
         ]
       },
       "live_rule_mode": "prompt_on_change",
-      "prompt_message": "Temperature is now {temperature_sealevel_c:.0f} \u00b0C"
+      "prompt_message": "Temperature is now {temperature_ambient_deg_c:.0f} \u00b0C"
     }
   },
   {
@@ -536,12 +536,12 @@
       "live_rule": {
         "all": [
           {
-            "dataref": "sim/weather/temperature_sealevel_c",
+            "dataref": "sim/weather/aircraft/temperature_ambient_deg_c",
             "op": "gt",
             "value": 0
           },
           {
-            "dataref": "sim/weather/temperature_sealevel_c",
+            "dataref": "sim/weather/aircraft/temperature_ambient_deg_c",
             "op": "lte",
             "value": 10
           }
@@ -557,7 +557,7 @@
         ]
       },
       "live_rule_mode": "prompt_on_change",
-      "prompt_message": "Temperature is now {temperature_sealevel_c:.0f} \u00b0C"
+      "prompt_message": "Temperature is now {temperature_ambient_deg_c:.0f} \u00b0C"
     }
   },
   {

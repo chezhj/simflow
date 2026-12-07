@@ -231,13 +231,13 @@ class TestPluginStateRuleEvaluation(_Base):
         # The gate's dataref (y_agl) appears in no live_rule; without being
         # streamed the gate would read "missing" and silence every prompt.
         AttributeFactory(
-            live_rule={"all": [{"dataref": "sim/weather/temperature_sealevel_c", "op": "lt", "value": 0}]},
+            live_rule={"all": [{"dataref": "sim/weather/aircraft/temperature_ambient_deg_c", "op": "lt", "value": 0}]},
             live_rule_gate={"all": [{"dataref": "sim/flightmodel/position/y_agl", "op": "lt", "value": 152}]},
             live_rule_mode="prompt_on_change",
         )
         resp = _post(self.client, self._valid_body(), key=self.raw_key)
         watch = resp.json()["watch"]
-        self.assertIn("sim/weather/temperature_sealevel_c", watch)
+        self.assertIn("sim/weather/aircraft/temperature_ambient_deg_c", watch)
         self.assertIn("sim/flightmodel/position/y_agl", watch)
 
     def test_missing_dataref_in_state_does_not_check_item(self):

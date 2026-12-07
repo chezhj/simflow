@@ -14,6 +14,7 @@ from pathlib import Path
 from django.test import SimpleTestCase
 
 from checklist.rules import evaluate_rule
+from checklist.views import _SIM_TEMP_DATAREF
 from checklist.tests.test_rules import _corridor_state
 
 FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "checklist_content.json"
@@ -474,3 +475,45 @@ class TestApproachProcedureTrigger(SimpleTestCase):
         state = self._state()
         del state[self.DIST]
         self.assertFalse(evaluate_rule(self._rule(), state))
+
+
+def _attribute(pk):
+    return next(
+        o["fields"] for o in CONTENT
+        if o["model"] == "checklist.attribute" and o["pk"] == pk
+    )
+
+
+class TestSimTemperatureDataref(SimpleTestCase):
+    """
+    The temperature bands and the profile page must read the same dataref.
+
+    The plugin only reports what the server's rules ask for, so if the fixture
+    watched one path and views._SIM_TEMP_DATAREF read another, the profile would
+    never find the sim temperature and silently fall back to the SimBrief plan.
+    """
+
+    def test_the_bands_watch_the_dataref_the_profile_reads(self):
+        for pk in (ANTI_ICE_NORMAL, ZERO_TO_TEN):
+            paths = []
+            _paths(_attribute(pk)["live_rule"], paths)
+            self.assertTrue(paths, pk)
+            self.assertEqual(set(paths), {_SIM_TEMP_DATAREF}, pk)
+
+    def test_it_is_the_temperature_at_the_aircraft_not_at_sea_level(self):
+        # At a field 1,500 ft up the two differ by about 3 degC, the difference
+        # between "icing procedures apply" and not.
+        self.assertEqual(
+            _SIM_TEMP_DATAREF, "sim/weather/aircraft/temperature_ambient_deg_c"
+        )
+
+    def test_the_old_sea_level_name_is_gone_from_the_content(self):
+        # X-Plane 12.4 logs "has been replaced" for it, and it was the wrong
+        # quantity anyway.
+        self.assertNotIn("temperature_sealevel_c", FIXTURE.read_text(encoding="utf-8"))
+
+    def test_the_dialog_placeholder_is_named_after_the_dataref(self):
+        # Placeholders are the last path segment of a dataref the rule reads.
+        name = _SIM_TEMP_DATAREF.rsplit("/", 1)[-1]
+        for pk in (ANTI_ICE_NORMAL, ZERO_TO_TEN):
+            self.assertIn("{" + name + ":", _attribute(pk)["prompt_message"], pk)

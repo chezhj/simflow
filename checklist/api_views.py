@@ -444,7 +444,7 @@ def _render_prompt_message(attr, datarefs):
     Fill the observed values into attr.prompt_message.
 
     Placeholders are the last path segment of a dataref the rule or gate reads,
-    e.g. "Temperature is {temperature_sealevel_c:.0f} °C". That lets the dialog
+    e.g. "Temperature is {temperature_ambient_deg_c:.0f} °C". That lets the dialog
     state the actual conditions that triggered it, true in both directions
     (activating or deactivating). A message that does not format cleanly is
     returned as written rather than failing the whole request.
