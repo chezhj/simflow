@@ -16,4 +16,4 @@ It is a derived fact, not a policy knob. The blocking and warning thresholds
 are no longer configured — see plugin_status_for_version.
 """
 
-CURRENT_PLUGIN_VERSION = "2.0.0"
+CURRENT_PLUGIN_VERSION = "2.0.1"
