@@ -1,5 +1,25 @@
 # xFlow Plugin Changelog
 
+## [2.0.1] — 2026-12-08
+
+### Changed
+- Every log line now shows its severity, e.g. `[xFlow] [ERROR] …` or
+  `[xFlow] [WARNING] …`. X-Plane's own log call has none, so it is part of the text.
+- A failed request now says why, e.g. `could not reach backend (ConnectionRefusedError:
+  [Errno 111] Connection refused)`, instead of only that it failed.
+- The warning about a leftover 1.x install says only what applies to what it found:
+  the old `PI_xFlow.py` has the same name as the new folder and should be deleted; the
+  old `xFlow/` folder only holds your old settings, so copy the `api_key` from its
+  `config.ini` if you have not, then delete it. It is still one warning.
+- The plugin writes to `XPPython3Log.txt`, not `Log.txt`; the README and the
+  messages now say so.
+
+### Internal
+- The code is split into modules in a new `xflow/` folder inside `PI_xFlow/`
+  (HTTP, server calls, the flight loop, the net probe). Behaviour is unchanged.
+  The SkunkCrafts Updater downloads the new folder by itself; a manual update is a
+  plain copy of the whole `PI_xFlow/` folder over the old one.
+
 ## [2.0.0] — 2026-12-06
 
 ### Changed
