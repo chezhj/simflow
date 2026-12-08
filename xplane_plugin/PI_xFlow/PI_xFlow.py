@@ -105,13 +105,9 @@ class PythonInterface(
                 f"created {config.CONFIG_PATH} from config.ini.example — "
                 "set api_key in it, then restart X-Plane",
             )
-        for leftover in config.legacy_install_paths():
-            self._log(
-                "WARNING",
-                f"old 1.x install found at {leftover} — copy your settings to "
-                f"{config.CONFIG_PATH.name} if you have not, then delete it: "
-                "two copies of the plugin may load",
-            )
+        legacy = config.legacy_install_warning()
+        if legacy:
+            self._log("WARNING", legacy)
         if self._bad_interval:
             self._log(
                 "WARNING",

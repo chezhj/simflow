@@ -56,8 +56,10 @@ closed:
   2. Delete PythonPlugins/PI_xFlow.py
   3. Delete the old PythonPlugins/xFlow/ folder.
 
-Leaving the old files in place can load two copies of the plugin. The new one
-logs a warning in XPPython3Log.txt if it finds them.
+Leaving the old PI_xFlow.py in place can load it instead of the new folder,
+because both have the same name. The old xFlow/ folder is harmless, but it is
+where your api_key still is until you have copied it. The new plugin logs a
+warning in XPPython3Log.txt if it finds either.
 
 Source & releases
 -----------------

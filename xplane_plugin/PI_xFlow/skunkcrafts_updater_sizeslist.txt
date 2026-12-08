@@ -1,10 +1,10 @@
-PI_xFlow.py|9336
-README.txt|2169
+PI_xFlow.py|9112
+README.txt|2316
 config.ini.example|464
 version.txt|6
 xflow/__init__.py|850
 xflow/commands.py|1294
-xflow/config.py|6526
+xflow/config.py|7807
 xflow/errors.py|2966
 xflow/flightloop.py|7946
 xflow/net.py|10308

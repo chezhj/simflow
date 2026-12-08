@@ -57,8 +57,9 @@ an update.
 > **Coming from the single-file plugin (1.x)?** Version 2.0 is a folder. With
 > X-Plane closed: copy `PythonPlugins/xFlow/config.ini` to
 > `PythonPlugins/PI_xFlow/config.ini`, then delete `PythonPlugins/PI_xFlow.py`
-> and the old `PythonPlugins/xFlow/` folder. Leaving them can load two copies
-> of the plugin; the new one warns in `XPPython3Log.txt` if it finds them.
+> and the old `PythonPlugins/xFlow/` folder. The old `PI_xFlow.py` has the same
+> name as the new folder, so X-Plane may load it instead; the new plugin warns
+> in `XPPython3Log.txt` if it finds either.
 
 **3. Paste your API key.** Start X-Plane once so the plugin creates
 `PI_xFlow/config.ini`, then generate a key on your SimFlow profile page and put
