@@ -5,8 +5,8 @@
     "fields": {
       "name": "Boeing 737-800",
       "icao_code": "B738",
-      "content_version": "1.8.4",
-      "release_notes": "- Anti-Ice (\u22640\u00b0C) and 0\u00b0C \u2013 10\u00b0C Conditions: the sim temperature is now the outside air temperature at the aircraft, not the sea-level temperature. At a high airfield the bands now switch at the field's real temperature (about 3 \u00b0C colder than sea level at 1,500 ft). X-Plane 12.0 or later",
+      "content_version": "1.8.5",
+      "release_notes": "- Anti-Ice (Before Taxi, 0°C – 10°C) and Engine Start Switches (takeoff): visible moisture now counts from a precipitation ratio of 0.03 instead of 0.1. At 0.05 there was still visible moisture on the aircraft, so anti-ice was marked not required too early.",
       "updated_at": "2026-12-07T22:37:32.649545Z",
       "phase_signals": {
         "ground_speed_kt": {
@@ -3507,7 +3507,7 @@
               {
                 "dataref": "sim/weather/aircraft/precipitation_on_aircraft_ratio",
                 "op": "lte",
-                "value": 0.1
+                "value": 0.03
               }
             ]
           },
@@ -3531,7 +3531,7 @@
               {
                 "dataref": "sim/weather/aircraft/precipitation_on_aircraft_ratio",
                 "op": "gte",
-                "value": 0.1
+                "value": 0.03
               }
             ]
           }
@@ -6851,7 +6851,7 @@
       "not_applicable_rule": {
         "dataref": "sim/weather/aircraft/precipitation_on_aircraft_ratio",
         "op": "lte",
-        "value": 0.1
+        "value": 0.03
       },
       "attributes": [
         9
@@ -6877,7 +6877,7 @@
       "not_applicable_rule": {
         "dataref": "sim/weather/aircraft/precipitation_on_aircraft_ratio",
         "op": "lte",
-        "value": 0.1
+        "value": 0.03
       },
       "attributes": [
         9

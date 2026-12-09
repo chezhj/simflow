@@ -112,7 +112,7 @@ class TestZeroToTenAntiIce(SimpleTestCase):
         for pk in (274, 275):
             check = _item(pk)["auto_check_rule"]
             na = _item(pk)["not_applicable_rule"]
-            for moisture in (0.0, 0.1):
+            for moisture in (0.0, 0.03):
                 self.assertFalse(evaluate_rule(check, self.state(moisture=moisture)))
                 self.assertTrue(evaluate_rule(na, self.state(moisture=moisture)))
 
