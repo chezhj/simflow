@@ -1,3 +1,9 @@
+## v2.15.2 (2026-12-09)
+
+### Fix
+
+- **content**: count moisture from 0.03 precipitation ratio (#91)
+
 ## v2.15.1 (2026-12-09)
 
 ### Fix
