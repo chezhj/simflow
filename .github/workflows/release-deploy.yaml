@@ -218,16 +218,80 @@ jobs:
             echo "::error::SMOKE_URL is not set in ${APP}_config.sh"
             exit 1
           fi
-          for attempt in 1 2 3 4 5 6; do
-            code=$(curl -sSL -o /dev/null -w '%{http_code}' --max-time 20 "${smoke_url}" || echo 000)
-            echo "attempt ${attempt}: HTTP ${code}"
+
+          # The last response is kept for the next step, which writes it to the server.
+          mkdir -p "${RUNNER_TEMP}/smoke"
+          rm -f "${RUNNER_TEMP}/smoke/headers" "${RUNNER_TEMP}/smoke/body"
+
+          # The app was restarted a moment ago; do not ask it for a page before it can answer.
+          sleep 20
+          for attempt in 1 2 3 4 5 6 7 8; do
+            code=$(curl -sSL -D "${RUNNER_TEMP}/smoke/headers" -o "${RUNNER_TEMP}/smoke/body" \
+              -w '%{http_code}' --max-time 20 "${smoke_url}" || echo 000)
+            # This log is public (the repository is). Only facts that cannot leak anything:
+            # the status, the size, the Server header and the page title. That is enough to
+            # tell Django's own "Server Error (500)" from an error page of Passenger or Apache.
+            size=$(wc -c < "${RUNNER_TEMP}/smoke/body" 2>/dev/null || echo 0)
+            server=$(grep -i '^server:' "${RUNNER_TEMP}/smoke/headers" 2>/dev/null | tail -1 | tr -d '\r' | cut -c1-60)
+            title=$(grep -io '<title>[^<]*' "${RUNNER_TEMP}/smoke/body" 2>/dev/null | head -1 | cut -c8-100)
+            [ -n "${title}" ] || title=$(grep -io '<h1>[^<]*' "${RUNNER_TEMP}/smoke/body" 2>/dev/null | head -1 | cut -c5-100)
+            echo "attempt ${attempt}: HTTP ${code} (${size} bytes${server:+, ${server}}${title:+, page: ${title}})"
             if [ "${code}" = "200" ]; then
               exit 0
             fi
-            sleep 10
+            [ "${attempt}" = "8" ] || sleep 10
           done
           echo "::error::Smoke test failed - ${smoke_url} never returned 200"
           exit 1
+
+      # Runs before the rollback, while the failed release is still the live one, so the
+      # evidence is still there. It writes to a private file on the server and not to this
+      # log: the repository is public, and a response body, a server error log (visitor
+      # addresses) or django.log should not be. Best effort, it never changes the outcome.
+      - name: Record why the smoke test failed
+        if: failure() && steps.smoke.outcome == 'failure'
+        continue-on-error: true
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+        run: |
+          set +e
+          remote_file="domains/releases/smoke_failure_${TAG}_$(date -u +%Y%m%dT%H%M%SZ).txt"
+          ssh_run() { ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "${SSH_USER}@${SSH_HOST}" "$@"; }
+          {
+            echo "== last response headers"
+            cat "${RUNNER_TEMP}/smoke/headers" 2>/dev/null
+            echo
+            echo "== last response body (first 4000 bytes)"
+            head -c 4000 "${RUNNER_TEMP}/smoke/body" 2>/dev/null
+            echo
+          } | ssh_run "cat > '${remote_file}'"
+
+          ssh_run "bash -ls -- '${APP}' '${remote_file}'" <<'REMOTE'
+          set +e
+          app="$1"; out="$HOME/$2"
+          cd ~/domains && source "${app}_config.sh"
+          appdir="$HOME/domains/$DOMAIN"
+          {
+            echo; echo "== date (UTC)"; date -u
+            echo; echo "== disk and quota (a full disk makes Python fail to write)"
+            df -h "$HOME" | tail -2; quota -s 2>&1 | head -5
+            echo; echo "== live app folder"; ls -la "$appdir"
+            echo; echo "== app logs folder"; ls -la "$appdir/logs"
+            echo; echo "== logs/django.log (last 80 lines)"; tail -n 80 "$appdir/logs/django.log"
+            echo; echo "== shared data (a -journal or -wal file next to db.sqlite3 means a write was in progress)"
+            ls -la "$HOME/domains/shared/${app}"
+            echo; echo "== processes"
+            ps -u "$(id -u)" -o pid,etime,rss,args | grep -i -E 'passenger|python|wsgi' | grep -v grep | head -20
+            echo; echo "== web server and Passenger error logs (last 60 lines each, if readable)"
+            for f in "$HOME"/logs/*error* "$HOME"/logs/*passenger* "$HOME/domains/$DOMAIN"/logs/*error* "$appdir/stderr.log"; do
+              [ -f "$f" ] && { echo "--- $f"; tail -n 60 "$f"; }
+            done
+          } >> "$out" 2>&1
+          REMOTE
+          echo "::notice title=Smoke test report::Written to ~/${remote_file} on the server (private, not in this log)."
+          exit 0
 
       - name: Roll back
         if: failure() && (steps.activate.outcome == 'failure' || steps.smoke.outcome == 'failure')

@@ -84,7 +84,7 @@ The import is deliberately not a wipe-and-reload. `Attribute`, `Procedure` and `
 
 **Requires** the `SSH_HOST` / `SSH_USER` / `SSH_PRIVATE_KEY` / `SSH_KNOWN_HOSTS` (and optional `SSH_PORT`) repo secrets. `passenger_wsgi.py` defaults `DJANGO_SETTINGS_MODULE` to prod so the live app runs prod settings.
 
-**Rollback** is automatic on a failed activate/smoke. Manual rollback on the server:
+**Rollback** is automatic on a failed activate/smoke. Before it runs, a failed smoke test writes a private report to `~/domains/releases/smoke_failure_<tag>_<time>.txt` on the server (the public Actions log gets only status, size and page title); read that first when a deploy fails. A rolled-back release is parked as `~/domains/releases/simflow_failed_<tag>_<time>/`. Manual rollback on the server:
 
 ```bash
 cd ~/domains && ~/deploy-tools/scripts/rollback.sh simflow
