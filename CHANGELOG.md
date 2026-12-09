@@ -1,3 +1,9 @@
+## v2.15.1 (2026-12-09)
+
+### Fix
+
+- **content**: read the temperature at the aircraft, not sea level (#87)
+
 ## v2.15.0 (2026-12-06)
 
 ### Feat
