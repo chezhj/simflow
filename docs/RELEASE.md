@@ -38,6 +38,15 @@ release, rsync to the server, then `activate.sh` (backup → migrate →
 post-migrate commands → collectstatic → restart), a smoke test, and an
 automatic rollback if the smoke test fails.
 
+The smoke test waits 20 seconds after the restart, then asks for the home page up
+to 8 times. If it never gets a 200, a step writes a **private** report to
+`~/domains/releases/smoke_failure_<tag>_<time>.txt` on the server before the
+rollback runs: the last response (headers and the start of the body), disk and
+quota, the live app folder and `logs/django.log`, the shared data folder, the
+processes and any web server or Passenger error log it can read. The public
+Actions log only gets the status, size, `Server` header and page title of each
+attempt, because the repository, and so its logs, are public.
+
 The manual `install.sh` / `deploy.sh` flow this section used to describe was
 replaced by that pipeline and no longer exists on the server.
 
