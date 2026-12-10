@@ -72,6 +72,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "checklist.context_processors.sop_context",
+                "checklist.context_processors.temperature_context",
             ],
         },
     },

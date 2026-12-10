@@ -3,7 +3,6 @@ Base views for checklist
 """
 
 import json
-from datetime import datetime, timezone
 from time import time
 
 from django.conf import settings
@@ -31,6 +30,12 @@ from .models import (
 )
 from .phase import DONE_STATUSES, is_optional
 from .rules import evaluate_rule
+from .temperature import (  # noqa: F401  (re-exported: tests and callers import these from here)
+    SIM_FRESH_SECONDS as _SIM_FRESH_SECONDS,
+    SIM_TEMP_DATAREF as _SIM_TEMP_DATAREF,
+    sim_temperature as _sim_temperature,
+    temperature_info,
+)
 
 
 # ── SimBrief helpers ──────────────────────────────────────────────────────────
@@ -45,18 +50,6 @@ _OFP_BLEED_OFF_TITLE = "Short Runway"
 
 # Attributes that must never be set automatically from OFP data — always pilot-chosen.
 _OFP_NEVER_DERIVE = {"VA", "ATC"}
-
-
-# Sim connection / temperature source. A plugin that has posted within this many
-# seconds counts as connected (same threshold as the browser poll).
-_SIM_FRESH_SECONDS = 5
-# Outside air temperature (°C) at the aircraft, not at sea level: at a field
-# 1,500 ft up the two differ by about 3 °C, which is the difference between
-# "icing procedures apply" and not. The fixture's temperature attributes must
-# watch this same path (test_sim_temperature_dataref.py guards that), or the
-# plugin stops reporting the key read here and the profile silently falls back
-# to SimBrief. X-Plane 12.0 and later.
-_SIM_TEMP_DATAREF = "sim/weather/aircraft/temperature_ambient_deg_c"
 
 
 def _temp_band_ids() -> set[int]:
@@ -79,27 +72,6 @@ def _derive_temp_attrib_ids(temp: float) -> set[int]:
         if condition(temp):
             return {attr_by_title[title]} if title in attr_by_title else set()
     return set()  # only one temperature band can apply
-
-
-def _sim_temperature(flight_session) -> float | None:
-    """
-    Outside air temperature (°C) at the aircraft, as reported by the connected sim, or None.
-
-    None when there is no session, the plugin has not been heard from recently
-    (no active connection) or it did not report a temperature. Callers then fall
-    back to the SimBrief plan.
-    """
-    if flight_session is None or not flight_session.last_plugin_contact:
-        return None
-    age = (
-        datetime.now(tz=timezone.utc) - flight_session.last_plugin_contact
-    ).total_seconds()
-    if age >= _SIM_FRESH_SECONDS:
-        return None
-    value = (flight_session.last_datarefs or {}).get(_SIM_TEMP_DATAREF)
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    return float(value)
 
 
 def _derive_ofp_attrib_ids(sb_temp: str, sb_bleed: str) -> set[int]:
@@ -608,6 +580,8 @@ def profile_view(request):
             pass
 
     # Where the temperature band comes from: "sim" while connected, else the plan.
+    # The page itself shows both values (temp_info), so the pilot can compare.
+    temp_info = temperature_info(active_flight_session, request.session.get("sb_temp", ""))
     temp_source = "simbrief" if request.session.get("sb_temp") else ""
     temp_value = None
 
@@ -662,6 +636,7 @@ def profile_view(request):
         "ofp_mismatch": ofp_mismatch,
         "temp_source": temp_source,
         "sim_temp": temp_value,
+        "temp_info": temp_info,
     }
     return TemplateResponse(request, "checklist/profile.html", context)
 

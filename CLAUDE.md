@@ -157,6 +157,8 @@ The Django session stores the user's profile state instead of a DB record (for a
 
 `SimBrief(pilot_id).fetch_data()` fetches an XML plan and parses origin, destination, runway, temperature, altimeter, flap/bleed settings. `update_profile_with_simbrief()` in `views.py` translates temperature and bleed state into attribute IDs added to the session.
 
+**Temperature shown on screen** (`checklist/temperature.py`): `temperature_info(flight_session, sb_temp)` is the one place that decides it. The profile shows both the plan's and the sim's value (`temp_info`); everywhere else shows `temp.best` — the sim's outside air temperature while the plugin is fresh (`SIM_FRESH_SECONDS`), else the plan's, else "—". `temperature_context` (context processor) supplies `temp` to every template, `poll_view` returns `temperature`, and `temperature.js` (`SimFlowTemp.apply`, from both poll loops) keeps the `[data-temp-value]` / `[data-temp-source]` elements live. Do not read `session.sb_temp` in a template.
+
 ### Views (`checklist/views.py`)
 
 - `profile_view` — GET shows profile form; POST with `Clean` flushes session; POSTing a `simbrief_id` fetches SimBrief data and caches it in session. Sets a 31-day `simbrief_pilot_id` cookie when "remember me" is checked.

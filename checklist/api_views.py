@@ -11,6 +11,7 @@ from . import flight_phase
 from .models import Attribute, CheckItem, FlightItemState, FlightSession, FlightSessionAttribute, IdleDataref, Procedure
 from .phase import DONE_STATUSES, PhaseContext, active_attribute_ids, phase_state
 from .rules import collect_datarefs, collect_leaf_evaluations, evaluate_rule
+from .temperature import SIM_FRESH_SECONDS, temperature_info
 
 # The poll cursor is a server timestamp echoed back to the client (see poll_view).
 # The server-clock cursor removes browser clock skew; this short overlap window
@@ -99,7 +100,7 @@ def poll_view(request):
     if session.last_plugin_contact:
         last_seen = int(session.last_plugin_contact.timestamp())
         age = (datetime.now(tz=timezone.utc) - session.last_plugin_contact).total_seconds()
-        sim_connected = age < 5
+        sim_connected = age < SIM_FRESH_SECONDS
         sim_initializing = not sim_connected and age < 15
 
     # ── show_procedures: conditional procedures to show/auto-navigate ──────────
@@ -218,6 +219,8 @@ def poll_view(request):
     # would be a banner about a plugin that is not running.
     from .plugin_views import plugin_status_for_version
 
+    temp = temperature_info(session, request.session.get("sb_temp", ""))
+
     plugin_status = "ok"
     if sim_connected and session.plugin_version:
         plugin_status = plugin_status_for_version(session.plugin_version)
@@ -231,6 +234,12 @@ def poll_view(request):
         ),
         "sim_connected": sim_connected,
         "sim_initializing": sim_initializing,
+        # Temperature to show in the header and the info card: the sim's while
+        # connected, else the SimBrief plan's. Same rule as the page render.
+        "temperature": {
+            "best": temp["best"],
+            "source": temp["source"],
+        },
         "last_seen": last_seen,
         "server_time": server_time,
         "show_procedures": show_procedures,
