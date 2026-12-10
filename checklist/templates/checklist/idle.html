@@ -12,6 +12,7 @@
     <script src="{% static 'checklist/toggle_switches.js' %}"></script>
     <script src="{% static 'checklist/wakelock.js' %}"></script>
     <script src="{% static 'checklist/flight-phase.js' %}"></script>
+    <script src="{% static 'checklist/temperature.js' %}"></script>
 {% endblock head %}
 
 {% block content %}
@@ -33,8 +34,8 @@
                 <div class="flight-info-value">{{ request.session.sb_runway|default:"—" }}</div>
             </div>
             <div class="flight-info-card">
-                <div class="flight-info-label">Temp</div>
-                <div class="flight-info-value">{{ request.session.sb_temp|default:"—" }}</div>
+                <div class="flight-info-label">Temp<span data-temp-source>{% if temp.source == "sim" %} (sim){% endif %}</span></div>
+                <div class="flight-info-value" data-temp-value>{{ temp.best|default:"—" }}</div>
             </div>
             <div class="flight-info-card">
                 <div class="flight-info-label">Flaps</div>
@@ -315,6 +316,7 @@
             /* Flight phase of the aircraft (not phase_state, which is checklist
                completion). After the race guard, as in detail.html. */
             SimFlowPhase.apply(data);
+            SimFlowTemp.apply(data);
 
             /* Server-clock cursor (see detail.html) — avoids browser clock skew
                dropping a between-polls state update. */

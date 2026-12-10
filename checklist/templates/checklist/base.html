@@ -56,24 +56,28 @@
             <span class="conn-route">{{ request.session.sb_origin|default:"ORIG" }} → {{ request.session.sb_destination|default:"DEST" }}</span>
         </div>
 
-        <!-- Meta items: Rwy / Temp / Flaps — desktop only -->
-        {% if request.session.sb_origin %}
+        <!-- Meta items: Rwy / Temp / Flaps — desktop only. Rwy and Flaps come from
+             the SimBrief plan; Temp is the sim's when connected, else the plan's,
+             else "—", so it shows without a plan too. -->
         <div class="conn-meta">
             <span class="conn-sep" aria-hidden="true">·</span>
+            {% if request.session.sb_origin %}
             <div class="conn-meta-item">
                 <span class="conn-meta-val">{{ request.session.sb_runway|default:"—" }}</span>
                 <span class="conn-meta-lbl">Rwy</span>
             </div>
+            {% endif %}
             <div class="conn-meta-item">
-                <span class="conn-meta-val">{{ request.session.sb_temp|default:"—" }}</span>
-                <span class="conn-meta-lbl">Temp</span>
+                <span class="conn-meta-val" data-temp-value>{{ temp.best|default:"—" }}</span>
+                <span class="conn-meta-lbl">Temp<span data-temp-source>{% if temp.source == "sim" %} (sim){% endif %}</span></span>
             </div>
+            {% if request.session.sb_origin %}
             <div class="conn-meta-item">
                 <span class="conn-meta-val">{{ request.session.sb_flaps|default:"—" }}</span>
                 <span class="conn-meta-lbl">Flaps</span>
             </div>
+            {% endif %}
         </div>
-        {% endif %}
 
         <!-- Flight phase pill: desktop only (the row below takes over under 900px) -->
         <div class="conn-phase js-hidden" data-phase-indicator role="status" aria-label="Flight phase">

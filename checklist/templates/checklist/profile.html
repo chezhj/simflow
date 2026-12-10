@@ -58,7 +58,8 @@
         </div>
         <div class="ofp-cell">
           <div class="ofp-cell-label">Temp</div>
-          <div class="ofp-cell-value">{% if temp_source == "sim" %}{{ sim_temp|floatformat:0 }}°C <span class="toggle-desc">(sim)</span>{% else %}{{ sb_temp|default:"—" }}{% endif %}</div>
+          <div class="ofp-cell-value">{{ temp_info.plan|default:"—" }}{% if temp_info.plan %} <span class="toggle-desc">(plan)</span>{% endif %}{% if temp_info.sim %}
+            <div data-temp-sim>{{ temp_info.sim }} <span class="toggle-desc">(sim)</span></div>{% endif %}</div>
         </div>
         <div class="ofp-cell">
           <div class="ofp-cell-label">Flaps</div>
