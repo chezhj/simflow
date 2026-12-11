@@ -1,3 +1,9 @@
+## v2.15.3 (2026-12-11)
+
+### Fix
+
+- **ui**: show best available temperature in header and procedures (#95)
+
 ## v2.15.2 (2026-12-09)
 
 ### Fix
