@@ -58,7 +58,7 @@ Settings are split into `smart_training_checklist/settings/`:
 - `dev.py` — `DEBUG=True`, uses a WireMock URL for SimBrief instead of the real API
 - `prod.py` — production overrides
 
-`pytest.ini` points at `settings.dev` automatically. **`settings/dev.py` points `SIMBRIEF_URL` at the live SimBrief API** — a WireMock alternative is present but commented out. Tests are safe because they mock `requests.get`, not because the URL is fake; a test that forgets to mock it will reach the real service.
+`pytest.ini` points at `settings.dev` automatically. **`settings/dev.py` points `SIMBRIEF_URL` at the live SimBrief API** — a WireMock alternative is present but commented out. Tests are safe because they mock `requests.get`, not because the URL is fake. The root `conftest.py` backs that up: an autouse fixture makes any real outbound HTTP request (anything but loopback) raise, naming the test, and another points `SIMBRIEF_URL` at an unresolvable `.invalid` host. A test that forgets to mock now fails instead of silently passing.
 
 `MOCK_TOKEN` is read from a `.env` file via `python-decouple` and sent as `X-Auth-Token` header to the mock API.
 

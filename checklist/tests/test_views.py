@@ -56,7 +56,10 @@ class TestProfileView(ViewTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.template_name, "checklist/profile.html")
 
-    def test_get_prefills_simbrief_id_for_logged_in_user(self):
+    @patch("checklist.views.SimBrief")
+    def test_get_prefills_simbrief_id_for_logged_in_user(self, mock_sb_cls):
+        # The view auto-fetches the OFP on a first visit; keep that off the network.
+        mock_sb_cls.return_value = MagicMock(error_message=None)
         from django.contrib.auth.models import User
         user = User.objects.create_user(username="pilot", password="pass!")
         user.profile.simbrief_id = "98765"
