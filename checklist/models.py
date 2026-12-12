@@ -156,6 +156,14 @@ class CheckItem(models.Model):
     procedure = models.ForeignKey(Procedure, on_delete=models.CASCADE)
     step = models.PositiveIntegerField()
     setting = models.CharField(max_length=80)
+    info = models.TextField(
+        blank=True,
+        default="",
+        help_text="Optional flight-data line shown under/next to the setting. "
+        "Literal text and catalogue tokens like {ofp.to_flaps}; "
+        "segments separated by ' · '. Display only. "
+        "Never exported to xChecklist.",
+    )
     action_label = models.CharField(max_length=8, blank=True)
     dataref_expression = models.TextField(blank=True)
     attributes = models.ManyToManyField(
@@ -402,6 +410,12 @@ class FlightInfo(models.Model):
     block_fuel_kg = models.IntegerField(null=True, blank=True, help_text="Block fuel in kg (plan_ramp)")
     finres_altn_kg = models.IntegerField(null=True, blank=True, help_text="FINRES+ALTN in kg")
     ofp_loaded = models.BooleanField(default=False)
+    ofp = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Resolved OFP token values {token_key: display string}, written by "
+        "flightdata.providers.ofp. Source for check-item chips.",
+    )
 
     def __str__(self) -> str:
         return f"FlightInfo({self.origin_icao}→{self.destination_icao})"

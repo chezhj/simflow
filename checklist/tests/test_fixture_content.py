@@ -517,3 +517,15 @@ class TestSimTemperatureDataref(SimpleTestCase):
         name = _SIM_TEMP_DATAREF.rsplit("/", 1)[-1]
         for pk in (ANTI_ICE_NORMAL, ZERO_TO_TEN):
             self.assertIn("{" + name + ":", _attribute(pk)["prompt_message"], pk)
+
+
+class TestXChecklistExportStaysTokenFree(SimpleTestCase):
+    """Tokens live in CheckItem.info only; `setting` is what the export prints."""
+
+    def test_no_setting_contains_a_brace(self):
+        offenders = [
+            obj["pk"]
+            for obj in CONTENT
+            if obj["model"] == "checklist.checkitem" and "{" in obj["fields"].get("setting", "")
+        ]
+        self.assertEqual(offenders, [])

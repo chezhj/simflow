@@ -184,6 +184,38 @@ class TestContentImportPreservesUserData(ContentCommandTestCase):
         self.assertEqual(CheckItem.objects.count(), item_count)
 
 
+class TestContentImportInfoField(ContentCommandTestCase):
+    """CheckItem.info: items without the key in the fixture end up with ''."""
+
+    def _import_current(self):
+        with TemporaryDirectory() as tmp:
+            _import(
+                _write_fixture(
+                    Path(tmp), "content.json", self._fixture_of_current_content()
+                ),
+                "--prune",
+            )
+
+    def test_item_without_an_info_key_keeps_the_empty_default(self):
+        self._import_current()
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.info, "")
+
+    def test_item_without_an_info_key_is_reset_to_empty(self):
+        CheckItem.objects.filter(pk=self.item.pk).update(info="{ofp.ci}")
+        self._import_current()
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.info, "")
+
+    def test_info_key_is_imported(self):
+        data = self._fixture_of_current_content()
+        data[2]["fields"]["info"] = "{ofp.ci}"
+        with TemporaryDirectory() as tmp:
+            _import(_write_fixture(Path(tmp), "content.json", data), "--prune")
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.info, "{ofp.ci}")
+
+
 class TestContentImportPrune(ContentCommandTestCase):
     def test_prune_removes_rows_absent_from_fixture(self):
         extra = CheckItem.objects.create(
