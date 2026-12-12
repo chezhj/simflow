@@ -242,6 +242,26 @@ def _update_session_attributes(
         flight_session.save(update_fields=["require_all_visible"])
 
 
+def _flight_info_defaults(simbrief_data: dict) -> dict:
+    """FlightInfo field values for a plan cached in the Django session."""
+    try:
+        oat = int(float(simbrief_data.get("temp", "").replace("°C", "").strip() or 0))
+    except ValueError:
+        oat = None
+    return {
+        "origin_icao": simbrief_data.get("origin", ""),
+        "destination_icao": simbrief_data.get("destination", ""),
+        "departure_runway": simbrief_data.get("runway", ""),
+        "flaps_setting": simbrief_data.get("flaps", ""),
+        "callsign": simbrief_data.get("callsign", ""),
+        "block_fuel_kg": simbrief_data.get("block_fuel"),
+        "finres_altn_kg": simbrief_data.get("finres_altn"),
+        "oat": oat,
+        "ofp_loaded": True,
+        "ofp": simbrief_data.get("ofp") or {},
+    }
+
+
 def _create_flight_session(
     user_profile,
     selected_attr_ids: list[int],
@@ -300,23 +320,8 @@ def _create_flight_session(
 
     # Create FlightInfo if SimBrief data is available
     if simbrief_data and simbrief_data.get("origin"):
-        try:
-            oat = int(
-                float(simbrief_data.get("temp", "").replace("°C", "").strip() or 0)
-            )
-        except ValueError:
-            oat = None
         FlightInfo.objects.create(
-            flight_session=session,
-            origin_icao=simbrief_data.get("origin", ""),
-            destination_icao=simbrief_data.get("destination", ""),
-            departure_runway=simbrief_data.get("runway", ""),
-            flaps_setting=simbrief_data.get("flaps", ""),
-            callsign=simbrief_data.get("callsign", ""),
-            block_fuel_kg=simbrief_data.get("block_fuel"),
-            finres_altn_kg=simbrief_data.get("finres_altn"),
-            oat=oat,
-            ofp_loaded=True,
+            flight_session=session, **_flight_info_defaults(simbrief_data)
         )
 
     return session
@@ -338,6 +343,8 @@ def _fetch_and_cache_simbrief(request, simbrief_id: str) -> None:
     request.session["sb_callsign"] = getattr(sb, "callsign", "") or ""
     request.session["sb_block_fuel"] = getattr(sb, "block_fuel", None)
     request.session["sb_finres_altn"] = getattr(sb, "finres_altn", None)
+    ofp = getattr(sb, "ofp", None)
+    request.session["sb_ofp"] = ofp if isinstance(ofp, dict) else {}
     request.session["sb_simbrief_id"] = simbrief_id
     derived = _derive_ofp_attrib_ids(
         request.session["sb_temp"], request.session["sb_bleed"]
@@ -388,6 +395,7 @@ def profile_view(request):
                 ).exists()
             ):
                 request.session["sb_ofp_mismatch"] = True
+            _refresh_active_flight_info(request)
         return redirect("checklist:start")
 
     # ── POST: new_flight — deactivate current session, return to setup ───────
@@ -641,6 +649,27 @@ def profile_view(request):
     return TemplateResponse(request, "checklist/profile.html", context)
 
 
+def _refresh_active_flight_info(request) -> None:
+    """
+    Get plan during an active flight: upsert the session's FlightInfo from the
+    plan just cached, so a plan loaded (or reloaded) after Start reaches the
+    check items. Does nothing without an active session or a plan.
+    """
+    simbrief_data = _get_simbrief_session_data(request)
+    key = request.session.get("flight_session_key")
+    if not simbrief_data or not key:
+        return
+    flight_session = FlightSession.objects.filter(
+        session_key=key, is_active=True
+    ).first()
+    if flight_session is None:
+        return
+    FlightInfo.objects.update_or_create(
+        flight_session=flight_session,
+        defaults=_flight_info_defaults(simbrief_data),
+    )
+
+
 def _get_simbrief_session_data(request) -> dict | None:
     if request.session.get("sb_origin"):
         return {
@@ -652,6 +681,7 @@ def _get_simbrief_session_data(request) -> dict | None:
             "callsign": request.session.get("sb_callsign", ""),
             "block_fuel": request.session.get("sb_block_fuel"),
             "finres_altn": request.session.get("sb_finres_altn"),
+            "ofp": request.session.get("sb_ofp", {}),
         }
     return None
 
@@ -671,6 +701,7 @@ _FLIGHT_SESSION_KEYS = [
     "sb_callsign",
     "sb_block_fuel",
     "sb_finres_altn",
+    "sb_ofp",
     "sb_derived_attribs",
     "sb_derived_fresh",
     "sb_simbrief_id",

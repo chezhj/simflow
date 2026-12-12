@@ -14,9 +14,14 @@ Usage:
     parse the flight plan data. Extracted information is available as instance attributes.
 """
 
+import logging
 import xml.etree.ElementTree as ET
 import requests
 from django.conf import settings as conf_settings
+
+from checklist.flightdata.providers import ofp as ofp_provider
+
+logger = logging.getLogger(__name__)
 
 
 class SimBrief:
@@ -38,6 +43,7 @@ class SimBrief:
         self.callsign = None
         self.block_fuel = None
         self.finres_altn = None
+        self.ofp = {}
         self.error_message = None
         self.mock_token = None
 
@@ -120,3 +126,10 @@ class SimBrief:
         reserve = int(float(reserve_str)) if reserve_str else 0
         altn = int(float(altn_str)) if altn_str else 0
         self.finres_altn = reserve + altn if (reserve_str or altn_str) else None
+
+        # Token values for check-item chips. Must never break the fields above.
+        try:
+            self.ofp = ofp_provider.extract(root)
+        except Exception:  # pylint: disable=broad-exception-caught
+            logger.exception("OFP token extraction failed")
+            self.ofp = {}
