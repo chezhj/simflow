@@ -40,6 +40,11 @@
   --color-danger:    #C0392B;
   --color-danger-bg: #FDF2F1;
 
+  /* Flight data chip sources. sim (dark ink) and atis (blue) are reserved. */
+  --color-src-ofp-bg:     #DDF2EA;
+  --color-src-ofp-fg:     #0B5442;
+  --color-src-ofp-border: #A9DCC9;
+
   /* Spacing scale */
   --space-1: 4px;
   --space-2: 8px;

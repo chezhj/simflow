@@ -427,6 +427,83 @@
   margin-left: var(--space-2);
 }
 
+/* ── Flight data chips (.ci-info) ───────────────────────────────── */
+
+/* Narrow (phone, tablet portrait): wraps onto its own line under the text,
+   indented to line up with it. Only rows that have chips get a .ci-info. */
+.ci-inner {
+  flex-wrap: wrap;
+}
+
+.ci-badges {
+  order: 1;
+}
+
+.ci-info {
+  order: 2;
+  flex: 0 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 6px;
+  margin-left: calc(22px + var(--space-3));
+}
+
+.ci-info-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.info-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 7px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.info-chip-label {
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.info-chip--ofp {
+  background: var(--color-src-ofp-bg);
+  color: var(--color-src-ofp-fg);
+  border-color: var(--color-src-ofp-border);
+}
+
+/* Wide (the list itself is >= 700px, not the viewport: the sidebar takes room):
+   a fixed column of about 300px before the badges, chips aligned right. */
+@container (min-width: 700px) {
+  .ci-inner {
+    flex-wrap: nowrap;
+  }
+
+  .ci-badges {
+    order: 0;
+  }
+
+  .ci-info {
+    order: 0;
+    flex: 0 0 300px;
+    margin: 0 0 0 var(--space-2);
+    justify-content: flex-end;
+  }
+}
+
+
 /* Attribute badge — background-color is set inline (data-driven per-attribute) */
 .badge {
   display: inline-flex;
