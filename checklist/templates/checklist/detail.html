@@ -138,6 +138,22 @@
                             {% endif %}
                         </div>
 
+                        {% if item.info_segments %}
+                            <div class="ci-info">
+                                {% for segment in item.info_segments %}
+                                    <span class="ci-info-seg">
+                                        {% for part in segment %}
+                                            {% if part.chip %}
+                                                <span class="info-chip info-chip--{{ part.chip.source }}"
+                                                      data-token="{{ part.token }}"
+                                                      title="{{ part.chip.source|upper }}: {{ part.chip.label }} {{ part.chip.text }}"><span class="info-chip-label">{{ part.chip.label }}</span>{{ part.chip.text }}</span>
+                                            {% else %}{{ part.text }}{% endif %}
+                                        {% endfor %}
+                                    </span>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+
                         <div class="ci-badges">
                             {% if request.session.dual_mode %}
                                 {% if item.role != "BOTH" %}

@@ -17,6 +17,8 @@ from checklist.maintenance import run_cleanup_if_due
 from checklist.simbrief import SimBrief
 
 from . import flight_phase
+from .flightdata.render import render_info
+from .flightdata.resolve import values_for
 from .models import (
     Attribute,
     FlightInfo,
@@ -930,7 +932,7 @@ def procedure_detail(request, slug=None, pk=None):
     if not session_key:
         return HttpResponseRedirect(reverse("checklist:start"))
     try:
-        flight_session = FlightSession.objects.get(
+        flight_session = FlightSession.objects.select_related("flight_info").get(
             session_key=session_key, is_active=True
         )
     except FlightSession.DoesNotExist:
@@ -962,8 +964,16 @@ def procedure_detail(request, slug=None, pk=None):
     captain_role = request.session.get("captain_role", None)
     dual_mode = request.session.get("dual_mode", False)
 
+    # Flight data chips: resolved once per page (flight_info is select_related,
+    # so no extra query). Display only; items without info or without a plan
+    # get no segments and render exactly as before.
+    flight_values = values_for(flight_session)
+
     check_items = []
     for item in shown_items:
+        item.info_segments = (
+            render_info(item.info, flight_values) if item.info else []
+        )
         item.lowlight = (
             dual_mode
             and item.role != "BOTH"
