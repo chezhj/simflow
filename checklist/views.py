@@ -656,6 +656,11 @@ def _refresh_active_flight_info(request) -> None:
     Get plan during an active flight: upsert the session's FlightInfo from the
     plan just cached, so a plan loaded (or reloaded) after Start reaches the
     check items. Does nothing without an active session or a plan.
+
+    A plan for a different flight (other origin or destination) never replaces
+    the FlightInfo of a session that already has one: the pilot is shown the
+    mismatch banner and must choose "Start new flight" or "Keep current", and
+    keeping the flight must keep its own data.
     """
     simbrief_data = _get_simbrief_session_data(request)
     key = request.session.get("flight_session_key")
@@ -666,9 +671,15 @@ def _refresh_active_flight_info(request) -> None:
     ).first()
     if flight_session is None:
         return
+    defaults = _flight_info_defaults(simbrief_data)
+    current = FlightInfo.objects.filter(flight_session=flight_session).first()
+    if current is not None and (
+        current.origin_icao != defaults["origin_icao"]
+        or current.destination_icao != defaults["destination_icao"]
+    ):
+        return
     FlightInfo.objects.update_or_create(
-        flight_session=flight_session,
-        defaults=_flight_info_defaults(simbrief_data),
+        flight_session=flight_session, defaults=defaults
     )
 
 

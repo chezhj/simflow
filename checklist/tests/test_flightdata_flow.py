@@ -84,6 +84,31 @@ class TestOfpFlow(ViewTestCase):
         info = FlightInfo.objects.get(flight_session__session_key=key)
         self.assertEqual(info.ofp["ofp.ci"], "20")
 
+    def test_get_plan_for_another_flight_keeps_the_active_flight_info(self):
+        plan = self._get_plan()
+        start = self._start(dict(plan.session.items()))
+        key = start.session["flight_session_key"]
+        FlightInfo.objects.filter(flight_session__session_key=key).update(
+            origin_icao="EGLL", destination_icao="LFPG", ofp={"ofp.ci": "99"}
+        )
+        request = self._get_plan({"flight_session_key": key, "sb_origin": "EGLL"})
+        info = FlightInfo.objects.get(flight_session__session_key=key)
+        self.assertEqual((info.origin_icao, info.destination_icao), ("EGLL", "LFPG"))
+        self.assertEqual(info.ofp, {"ofp.ci": "99"})
+        self.assertTrue(request.session["sb_ofp_mismatch"])
+
+    def test_get_plan_with_changed_destination_keeps_the_active_flight_info(self):
+        plan = self._get_plan()
+        start = self._start(dict(plan.session.items()))
+        key = start.session["flight_session_key"]
+        FlightInfo.objects.filter(flight_session__session_key=key).update(
+            destination_icao="LFPG", ofp={"ofp.ci": "99"}
+        )
+        self._get_plan({"flight_session_key": key})
+        info = FlightInfo.objects.get(flight_session__session_key=key)
+        self.assertEqual(info.destination_icao, "LFPG")
+        self.assertEqual(info.ofp, {"ofp.ci": "99"})
+
     def test_get_plan_without_a_session_touches_no_flight_info(self):
         self._get_plan()
         self.assertEqual(FlightInfo.objects.count(), 0)
