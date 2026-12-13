@@ -124,6 +124,12 @@
         </div>
         {% endif %}
 
+        <form method="post" action="{% url 'checklist:start' %}" class="idle-end js-hidden" id="end-flight-form" data-end-session>
+            {% csrf_token %}
+            <input type="hidden" name="action" value="new_flight">
+            <button type="submit" class="btn-ghost" id="end-flight-btn">End session</button>
+        </form>
+
         <div class="nav-bar">
             <span>&nbsp;</span>
             <span class="nav-label" data-phase-label>In Flight</span>
@@ -141,6 +147,15 @@
 <script>
 (function () {
     'use strict';
+
+    var endForm = document.getElementById('end-flight-form');
+    if (endForm) {
+        endForm.addEventListener('submit', function (e) {
+            if (!confirm('End this session? Checklist progress is closed and a new session starts from the setup page.')) {
+                e.preventDefault();
+            }
+        });
+    }
 
     var revealedSlugs    = new Set();  /* "What's next" button display state */
     var navigatedSlugs   = new Set();  /* prevents re-nav per page load */

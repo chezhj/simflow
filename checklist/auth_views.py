@@ -16,6 +16,7 @@ from django.shortcuts import redirect, render
 
 from django.utils import timezone
 
+from checklist.flight_session import get_active_flight_session
 from checklist.models import Attribute, FlightSession, UserAttributeDefault
 
 _PLUGIN_TIMEOUT_SECONDS = 30
@@ -23,12 +24,8 @@ _PLUGIN_TIMEOUT_SECONDS = 30
 
 def _xplane_context(request):
     """Return xplane_connected and xplane_aircraft based on active session plugin contact."""
-    session_key = request.session.get("flight_session_key")
-    if not session_key:
-        return {"xplane_connected": False, "xplane_aircraft": ""}
-    try:
-        fs = FlightSession.objects.get(session_key=session_key, is_active=True)
-    except FlightSession.DoesNotExist:
+    fs = get_active_flight_session(request, touch=False)
+    if fs is None:
         return {"xplane_connected": False, "xplane_aircraft": ""}
     if fs.last_plugin_contact is None:
         return {"xplane_connected": False, "xplane_aircraft": ""}

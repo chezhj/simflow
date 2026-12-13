@@ -2,6 +2,7 @@
 Custom context processors for the checklist app.
 """
 
+from .flight_session import get_active_flight_session
 from .models import SOP
 from .temperature import temperature_info
 
@@ -33,14 +34,7 @@ def temperature_context(request):
     is the connected sim's outside air temperature when there is one, else the
     SimBrief plan's, else ``""``. A visitor without a flight session costs no query.
     """
-    from .models import FlightSession
-
     session = getattr(request, "session", None)
-    flight_session = None
-    key = session.get("flight_session_key") if session is not None else None
-    if key:
-        flight_session = FlightSession.objects.filter(
-            session_key=key, is_active=True
-        ).first()
+    flight_session = get_active_flight_session(request, touch=False) if session is not None else None
     sb_temp = session.get("sb_temp", "") if session is not None else ""
     return {"temp": temperature_info(flight_session, sb_temp)}

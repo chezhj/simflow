@@ -243,3 +243,43 @@ test('apply on a page with none of the elements does nothing and does not throw'
     Phase.apply({ flight_phase: cruise, sim_connected: true }, empty);
     Phase.apply(null, empty);
 });
+
+// ── End session is offered once landed ──────────────────────────────────────
+
+const phaseAt = (key) => Object.assign({}, cruise, { key: key });
+
+test('landed is true only in taxi in and on block', () => {
+    for (const key of ['stand', 'pushback', 'taxi_out', 'takeoff', 'climb', 'cruise', 'descent', 'approach', 'landing']) {
+        assert.equal(Phase.view(phaseAt(key), true).landed, false, key);
+    }
+    assert.equal(Phase.view(phaseAt('taxi_in'), true).landed, true);
+    assert.equal(Phase.view(phaseAt('on_block'), true).landed, true);
+});
+
+test('landed survives a stale sim but not an unknown phase', () => {
+    assert.equal(Phase.view(phaseAt('on_block'), false).landed, true);
+    assert.equal(Phase.view(Object.assign({}, cruise, { key: '' }), true).landed, false);
+});
+
+function endPage() {
+    const classes = new Set(['js-hidden']);
+    const button = { classList: {
+        add: (c) => classes.add(c), remove: (c) => classes.delete(c),
+        contains: (c) => classes.has(c),
+    } };
+    const doc = {
+        querySelectorAll: (sel) => (sel === '[data-end-session]' ? [button] : []),
+        getElementById: () => null,
+    };
+    return { doc, button };
+}
+
+test('apply reveals End session when landed and hides it again otherwise', () => {
+    const p = endPage();
+    Phase.apply({ flight_phase: phaseAt('cruise'), sim_connected: true }, p.doc);
+    assert.equal(p.button.classList.contains('js-hidden'), true);
+    Phase.apply({ flight_phase: phaseAt('on_block'), sim_connected: false }, p.doc);
+    assert.equal(p.button.classList.contains('js-hidden'), false);
+    Phase.apply({ flight_phase: null, sim_connected: true }, p.doc);
+    assert.equal(p.button.classList.contains('js-hidden'), true);
+});

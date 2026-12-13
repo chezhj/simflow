@@ -17,6 +17,7 @@ from checklist.maintenance import run_cleanup_if_due
 from checklist.simbrief import SimBrief
 
 from . import flight_phase
+from .flight_session import forget_flight_session, get_active_flight_session
 from .flightdata.render import render_info
 from .flightdata.panel import flight_panel
 from .flightdata.resolve import values_for
@@ -388,14 +389,10 @@ def profile_view(request):
             _fetch_and_cache_simbrief(request, simbrief_id)
             new_origin = request.session.get("sb_origin", "")
             # Detect a flight-plan change while a session is active
-            existing_key = request.session.get("flight_session_key")
             if (
                 old_origin
                 and old_origin != new_origin
-                and existing_key
-                and FlightSession.objects.filter(
-                    session_key=existing_key, is_active=True
-                ).exists()
+                and get_active_flight_session(request) is not None
             ):
                 request.session["sb_ofp_mismatch"] = True
             _refresh_active_flight_info(request)
@@ -450,12 +447,9 @@ def profile_view(request):
         user_default_ids = _get_user_default_ids(user_profile)
 
         # Continue existing session in-place when one is already active
-        existing_key = request.session.get("flight_session_key")
-        if existing_key:
+        existing_session = get_active_flight_session(request)
+        if existing_session is not None:
             try:
-                existing_session = FlightSession.objects.get(
-                    session_key=existing_key, is_active=True
-                )
                 sim_temp = _sim_temperature(existing_session)
                 if sim_temp is not None:
                     # Sim is connected: its reported temperature, not SimBrief's,
@@ -496,7 +490,7 @@ def profile_view(request):
                 if first_proc:
                     return redirect("checklist:detail", slug=first_proc.slug)
                 return redirect("checklist:index")
-            except FlightSession.DoesNotExist:
+            except FlightSession.DoesNotExist:  # pragma: no cover - ended mid-request
                 pass  # fall through to create new
 
         # Create a new session (no active session found)
@@ -580,15 +574,7 @@ def profile_view(request):
     user_default_ids = _get_user_default_ids(user_profile)
 
     # Check for an active flight session
-    active_flight_session = None
-    existing_key = request.session.get("flight_session_key")
-    if existing_key:
-        try:
-            active_flight_session = FlightSession.objects.get(
-                session_key=existing_key, is_active=True
-            )
-        except FlightSession.DoesNotExist:
-            pass
+    active_flight_session = get_active_flight_session(request)
 
     # Where the temperature band comes from: "sim" while connected, else the plan.
     # The page itself shows both values (temp_info), so the pilot can compare.
@@ -664,12 +650,9 @@ def _refresh_active_flight_info(request) -> None:
     keeping the flight must keep its own data.
     """
     simbrief_data = _get_simbrief_session_data(request)
-    key = request.session.get("flight_session_key")
-    if not simbrief_data or not key:
+    if not simbrief_data:
         return
-    flight_session = FlightSession.objects.filter(
-        session_key=key, is_active=True
-    ).first()
+    flight_session = get_active_flight_session(request)
     if flight_session is None:
         return
     defaults = _flight_info_defaults(simbrief_data)
@@ -724,9 +707,15 @@ _FLIGHT_SESSION_KEYS = [
 
 
 def _deactivate_current_session(request):
+    """End the request's flight, and any other active one of the same account."""
     key = request.session.get("flight_session_key")
     if key:
         FlightSession.objects.filter(session_key=key).update(is_active=False)
+    if request.user.is_authenticated:
+        FlightSession.objects.filter(
+            user_profile__user_id=request.user.pk, is_active=True
+        ).update(is_active=False)
+    forget_flight_session(request)
 
 
 def _clear_flight_session_keys(request):
@@ -753,12 +742,8 @@ def _apply_attribute_overrides(request):
     from .api_views import _live_rule_applicable
     from .plugin_views import get_datarefs
 
-    session_key = request.session.get("flight_session_key")
-    if not session_key:
-        return JsonResponse({"status": "error", "detail": "No session."}, status=403)
-    try:
-        flight_session = FlightSession.objects.get(session_key=session_key, is_active=True)
-    except FlightSession.DoesNotExist:
+    flight_session = get_active_flight_session(request)
+    if flight_session is None:
         return JsonResponse({"status": "error", "detail": "Session not found."}, status=403)
 
     try:
@@ -940,14 +925,8 @@ def procedure_detail(request, slug=None, pk=None):
     )
 
     # Require an active flight session
-    session_key = request.session.get("flight_session_key")
-    if not session_key:
-        return HttpResponseRedirect(reverse("checklist:start"))
-    try:
-        flight_session = FlightSession.objects.select_related("flight_info").get(
-            session_key=session_key, is_active=True
-        )
-    except FlightSession.DoesNotExist:
+    flight_session = get_active_flight_session(request)
+    if flight_session is None:
         return HttpResponseRedirect(reverse("checklist:start"))
 
     # Track currently open procedure (not forward-only — follows pilot navigation)
@@ -971,7 +950,8 @@ def procedure_detail(request, slug=None, pk=None):
     # but have an auto_check_rule that can fail and needs to gate the pilot).
     shown_items = _visible_items(allitems, active_attr_ids)
 
-    # Roles still come from session (migrated to FlightSession in a later step)
+    # Kept in the session for the templates; get_active_flight_session has just
+    # synced them from the flight, so a second device sees the same crew roles.
     pilot_role = request.session.get("pilot_role", None)
     captain_role = request.session.get("captain_role", None)
     dual_mode = request.session.get("dual_mode", False)
@@ -1070,14 +1050,8 @@ def procedure_detail(request, slug=None, pk=None):
 @require_POST
 def procedure_reset_view(request, slug):
     """Reset a procedure: delete its checked state and refocus active_phase on it."""
-    session_key = request.session.get("flight_session_key")
-    if not session_key:
-        return HttpResponseRedirect(reverse("checklist:start"))
-    try:
-        flight_session = FlightSession.objects.get(
-            session_key=session_key, is_active=True
-        )
-    except FlightSession.DoesNotExist:
+    flight_session = get_active_flight_session(request)
+    if flight_session is None:
         return HttpResponseRedirect(reverse("checklist:start"))
 
     procedure = get_object_or_404(Procedure, slug=slug)
@@ -1103,14 +1077,8 @@ def idle_view(request):
     if request.method == "POST":
         return _apply_attribute_overrides(request)
 
-    session_key = request.session.get("flight_session_key")
-    if not session_key:
-        return HttpResponseRedirect(reverse("checklist:start"))
-    try:
-        flight_session = FlightSession.objects.select_related("flight_info").get(
-            session_key=session_key, is_active=True
-        )
-    except FlightSession.DoesNotExist:
+    flight_session = get_active_flight_session(request)
+    if flight_session is None:
         return HttpResponseRedirect(reverse("checklist:start"))
 
     from .plugin_views import get_datarefs
@@ -1171,7 +1139,7 @@ class IndexView(generic.ListView):
     context_object_name = "procedure_list"
 
     def dispatch(self, request, *args, **kwargs):
-        if not request.session.get("flight_session_key"):
+        if get_active_flight_session(request) is None:
             return HttpResponseRedirect(reverse("checklist:start"))
         return super().dispatch(request, *args, **kwargs)
 
@@ -1186,6 +1154,17 @@ def update_session_role(request):
         captain_role = request.POST.get("captain_role", "FO")
         request.session["pilot_role"] = pilot_role
         request.session["captain_role"] = captain_role
+        # Stored on the flight too, so every device of the account sees the toggle.
+        flight_session = get_active_flight_session(request)
+        if (
+            flight_session is not None
+            and flight_session.pilot_role != "SOLO"
+            and pilot_role in ("PF", "PM")
+            and captain_role in ("C", "FO")
+        ):
+            flight_session.pilot_role = pilot_role
+            flight_session.pilot_function = captain_role
+            flight_session.save(update_fields=["pilot_role", "pilot_function"])
         return JsonResponse(
             {"success": True, "pilot_role": pilot_role, "captain_role": captain_role}
         )

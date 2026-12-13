@@ -208,6 +208,12 @@ AXES_LOCKOUT_TEMPLATE = "lockout.html"
 # every attempt sharing one IP, and the fix is AXES_IPWARE_PROXY_COUNT — not
 # adding the header to the precedence order.
 
+# ── Flight sessions ────────────────────────────────────────────────────────── #
+#
+# A flight untouched by browser and plugin for this long is ended the next time
+# it is looked up (checklist/flight_session.py).
+FLIGHT_SESSION_IDLE_HOURS = 12
+
 # ── Data retention ─────────────────────────────────────────────────────────── #
 #
 # Applied by checklist/maintenance.py, which runs from the checklist_prune

@@ -8,6 +8,7 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_GET, require_POST
 
 from . import flight_phase
+from .flight_session import get_active_flight_session
 from .models import Attribute, CheckItem, FlightItemState, FlightSession, FlightSessionAttribute, IdleDataref, Procedure
 from .phase import DONE_STATUSES, PhaseContext, active_attribute_ids, phase_state
 from .rules import collect_datarefs, collect_leaf_evaluations, evaluate_rule
@@ -29,18 +30,12 @@ _POLL_SOURCE_BY_STATUS = {
 }
 
 
-def _get_flight_session(request):
+def _get_flight_session(request, touch=True):
     """
     Return the active FlightSession for this request, or None.
     Looks up session_key stored in the Django session.
     """
-    key = request.session.get("flight_session_key")
-    if not key:
-        return None
-    try:
-        return FlightSession.objects.get(session_key=key, is_active=True)
-    except FlightSession.DoesNotExist:
-        return None
+    return get_active_flight_session(request, touch=touch)
 
 
 def _parse_body(request):
@@ -68,7 +63,8 @@ def poll_view(request):
     poll_started = datetime.now(tz=timezone.utc)
     server_time = int(poll_started.timestamp())
 
-    session = _get_flight_session(request)
+    # The poll runs in every open tab, so it must not count as use of the flight.
+    session = _get_flight_session(request, touch=False)
     if session is None:
         return JsonResponse(
             {"checked_items": [], "sim_connected": False, "last_seen": 0, "server_time": server_time}

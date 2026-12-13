@@ -18,6 +18,7 @@ from django.views.decorators.csrf import csrf_exempt  # used inside require_api_
 from django.views.decorators.http import require_GET, require_POST
 
 from . import flight_phase
+from .flight_session import expire_if_idle
 from .models import (
     api_key_digest,
     Attribute,
@@ -284,7 +285,9 @@ def plugin_check_next(request):
 
     # Update last_plugin_contact — proof-of-life for the connection badge
     now = datetime.now(tz=timezone.utc)
-    FlightSession.objects.filter(pk=session.pk).update(last_plugin_contact=now)
+    FlightSession.objects.filter(pk=session.pk).update(
+        last_plugin_contact=now, last_activity=now
+    )
 
     try:
         procedure = Procedure.objects.get(slug=session.active_phase)
@@ -405,6 +408,10 @@ def plugin_session(request):
     session = FlightSession.objects.filter(
         user_profile=profile, is_active=True
     ).first()
+    # A plugin starting up after the flight was left for too long does not
+    # revive it: the pilot sets up a new one.
+    if session is not None and expire_if_idle(session):
+        session = None
     if session is None:
         return JsonResponse({}, status=404)
 
@@ -414,6 +421,7 @@ def plugin_session(request):
     now = datetime.now(tz=timezone.utc)
     FlightSession.objects.filter(pk=session.pk).update(
         last_plugin_contact=now,
+        last_activity=now,
         plugin_version=request.headers.get("X-Plugin-Version", ""),
     )
 
@@ -492,6 +500,7 @@ def plugin_state(request):
     # phase state rides in the same UPDATE, so it costs no extra write.
     updates = {
         "last_plugin_contact": now,
+        "last_activity": now,
         "last_datarefs": datarefs,
         "plugin_version": request.headers.get("X-Plugin-Version", ""),
     }
