@@ -1,3 +1,16 @@
+## v2.16.0 (2026-12-13)
+
+### Feat
+
+- **sidebar**: replace flight info cards with flight data panel (#102)
+- **content**: add ofp tokens to cdu and preflight items (#99)
+- **detail**: show flight data chips on check items (#98)
+- **flightdata**: add ofp token catalogue and resolver (#97)
+
+### Fix
+
+- **profile**: keep active flight data when a different plan is loaded (#100)
+
 ## v2.15.3 (2026-12-11)
 
 ### Fix
