@@ -13,6 +13,7 @@
     <script src="{% static 'checklist/wakelock.js' %}"></script>
     <script src="{% static 'checklist/flight-phase.js' %}"></script>
     <script src="{% static 'checklist/temperature.js' %}"></script>
+    <script src="{% static 'checklist/flight-data-panel.js' %}"></script>
 {% endblock head %}
 
 {% block content %}
@@ -24,24 +25,7 @@
             <div class="proc-sidebar-sub">Boeing 737-800 · Zibo mod</div>
         </div>
 
-        <div class="flight-info">
-            <div class="flight-info-card">
-                <div class="flight-info-label">Origin</div>
-                <div class="flight-info-value">{{ request.session.sb_origin|default:"—" }}</div>
-            </div>
-            <div class="flight-info-card">
-                <div class="flight-info-label">Runway</div>
-                <div class="flight-info-value">{{ request.session.sb_runway|default:"—" }}</div>
-            </div>
-            <div class="flight-info-card">
-                <div class="flight-info-label">Temp<span data-temp-source>{% if temp.source == "sim" %} (sim){% endif %}</span></div>
-                <div class="flight-info-value" data-temp-value>{{ temp.best|default:"—" }}</div>
-            </div>
-            <div class="flight-info-card">
-                <div class="flight-info-label">Flaps</div>
-                <div class="flight-info-value">{{ request.session.sb_flaps|default:"—" }}</div>
-            </div>
-        </div>
+        {% include "checklist/_flight_panel.html" %}
 
         <div class="proc-sidebar-list">
             {% for group in procedure_groups %}

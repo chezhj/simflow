@@ -42,11 +42,11 @@ class TestChipsOnDetail(TestCase):
     def test_no_plan_renders_no_info_element(self):
         html = self._get().content.decode()
         self.assertNotIn('class="ci-info"', html)
-        self.assertNotIn("data-token", html)
+        self.assertNotIn('class="ci-info"', html)
 
     def test_flight_info_without_ofp_renders_no_info_element(self):
         self._plan({})
-        self.assertNotIn("data-token", self._get().content.decode())
+        self.assertNotIn('class="ci-info"', self._get().content.decode())
 
     def test_segment_without_value_is_dropped(self):
         self._plan({"ofp.v1": "119"})

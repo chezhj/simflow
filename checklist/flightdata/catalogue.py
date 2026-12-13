@@ -59,3 +59,41 @@ _OFP_TOKENS = (
 
 TOKENS: dict[str, Token] = {token.key: token for token in _OFP_TOKENS}
 SOURCES = ("ofp",)  # later: "sim", "atis"
+
+
+# ── Sidebar flight data panel (spec §4.6) ─────────────────────────────────────
+# Defined in code, not in content. ``tokens`` more than one: shown in one cell,
+# joined by ``sep``. ``TEMP`` is the temperature cell, which is not a token: it
+# comes from ``temperature.temperature_info`` and the poll keeps it live.
+
+TEMP = "temp"
+
+
+@dataclass(frozen=True)
+class PanelField:
+    label: str
+    tokens: tuple[str, ...] = ()
+    kind: str = ""  # "" for token cells, TEMP for the temperature cell
+    sep: str = " / "
+    wide: bool = False  # spans both columns
+
+
+PANEL_FIELDS: dict[str, tuple[PanelField, ...]] = {
+    "dep": (
+        PanelField("Origin", ("ofp.orig",)),
+        PanelField("Runway", ("ofp.orig_rwy",)),
+        PanelField("Temp", kind=TEMP),
+        PanelField("Flaps", ("ofp.to_flaps",)),
+        PanelField("V1 / VR / V2", ("ofp.v1", "ofp.vr", "ofp.v2"), wide=True),
+        PanelField("Trans alt", ("ofp.orig_trans_alt",)),
+        PanelField("Cruise alt", ("ofp.crz_alt",)),
+    ),
+    "arr": (
+        PanelField("Dest", ("ofp.dest",)),
+        PanelField("Runway", ("ofp.dest_rwy",)),
+        PanelField("Elevation", ("ofp.dest_elev",)),
+        PanelField("Trans lvl", ("ofp.dest_trans_lvl",)),
+        PanelField("Alternate", ("ofp.altn",)),
+        PanelField("Final res", ("ofp.finres_altn",)),
+    ),
+}
