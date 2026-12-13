@@ -9,10 +9,13 @@ behaviour fails here instead of in the cockpit.
 # pylint: disable=missing-function-docstring
 
 import json
+import re
 from pathlib import Path
 
 from django.test import SimpleTestCase
 
+from checklist.flightdata.catalogue import TOKENS
+from checklist.flightdata.render import render_info
 from checklist.rules import evaluate_rule
 from checklist.views import _SIM_TEMP_DATAREF
 from checklist.tests.test_rules import _corridor_state
@@ -529,3 +532,42 @@ class TestXChecklistExportStaysTokenFree(SimpleTestCase):
             if obj["model"] == "checklist.checkitem" and "{" in obj["fields"].get("setting", "")
         ]
         self.assertEqual(offenders, [])
+
+
+INFO_PKS = {
+    45, 46, 53, 136, 165, 166, 170, 171, 172, 174, 177, 188, 189,
+    206, 207, 208, 209, 210, 211, 212, 220, 225, 226,
+}  # fmt: skip
+_BRACES = re.compile(r"\{([^{}]*)\}")
+
+
+def _check_items():
+    return [o for o in CONTENT if o["model"] == "checklist.checkitem"]
+
+
+class TestFlightDataInfo(SimpleTestCase):
+    """Spec PR 3: which items carry flight-plan tokens, and that they are valid."""
+
+    def test_exactly_the_specified_items_have_info(self):
+        with_info = {o["pk"] for o in _check_items() if o["fields"].get("info")}
+        self.assertEqual(with_info, INFO_PKS)
+
+    def test_every_token_is_in_the_catalogue(self):
+        for obj in _check_items():
+            for key in _BRACES.findall(obj["fields"].get("info", "")):
+                self.assertIn(key, TOKENS, f"pk {obj['pk']}")
+
+    def test_no_unbalanced_braces_in_info(self):
+        for obj in _check_items():
+            info = obj["fields"].get("info", "")
+            self.assertEqual(_BRACES.sub("", info).count("{"), 0, obj["pk"])
+            self.assertEqual(_BRACES.sub("", info).count("}"), 0, obj["pk"])
+
+    def test_without_a_plan_every_item_renders_nothing(self):
+        for obj in _check_items():
+            self.assertEqual(render_info(obj["fields"].get("info", ""), {}), [])
+
+    def test_flaps_no_longer_hardcodes_the_flap_setting(self):
+        flaps = _item(220)
+        self.assertEqual(flaps["setting"], "As calculated")
+        self.assertEqual(flaps["info"], "{ofp.to_flaps}")
