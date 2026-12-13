@@ -124,10 +124,10 @@
         </div>
         {% endif %}
 
-        <form method="post" action="{% url 'checklist:start' %}" class="idle-end" id="end-flight-form">
+        <form method="post" action="{% url 'checklist:start' %}" class="idle-end js-hidden" id="end-flight-form" data-end-session>
             {% csrf_token %}
             <input type="hidden" name="action" value="new_flight">
-            <button type="submit" class="btn-ghost" id="end-flight-btn">End flight</button>
+            <button type="submit" class="btn-ghost" id="end-flight-btn">End session</button>
         </form>
 
         <div class="nav-bar">
@@ -151,7 +151,7 @@
     var endForm = document.getElementById('end-flight-form');
     if (endForm) {
         endForm.addEventListener('submit', function (e) {
-            if (!confirm('End this flight? Checklist progress is closed and a new flight starts from the setup page.')) {
+            if (!confirm('End this session? Checklist progress is closed and a new session starts from the setup page.')) {
                 e.preventDefault();
             }
         });

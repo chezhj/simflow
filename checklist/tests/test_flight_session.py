@@ -119,9 +119,13 @@ class TestPluginAndIdle(_Base):
 
 
 class TestEndFlight(_Base):
-    def test_idle_page_offers_end_flight(self):
+    def test_idle_page_has_end_session_hidden_until_landed(self):
         resp = self._client().get(reverse("checklist:idle"))
         self.assertContains(resp, 'id="end-flight-btn"')
+        self.assertContains(resp, "End session")
+        # Revealed by flight-phase.js only in taxi in / on block.
+        self.assertContains(resp, 'class="idle-end js-hidden"')
+        self.assertContains(resp, "data-end-session")
 
     def test_ending_on_one_device_ends_it_for_all(self):
         laptop, phone = self._client(), self._client()

@@ -23,6 +23,9 @@
     // approach; once it is taxiing in, "Go-around x1" would just be noise.
     var GO_AROUND_PHASES = { approach: true, landing: true };
 
+    // Landed and on the ground: the only phases in which ending the session is offered.
+    var LANDED_PHASES = { taxi_in: true, on_block: true };
+
     /**
      * What to show for one poll response, or null to show nothing.
      *
@@ -53,6 +56,7 @@
         return {
             unknown: unknown,
             stale: stale,
+            landed: !unknown && LANDED_PHASES[flightPhase.key] === true,
             label: unknown ? 'Phase unknown' : String(flightPhase.label),
             short: unknown ? 'Phase unknown' : String(flightPhase.short || flightPhase.label),
             eyebrow: unknown ? 'Flight phase' : 'Flight phase · ' + index + ' of ' + total,
@@ -107,6 +111,12 @@
             setClass(el, 'is-unknown', v.unknown);
         }
 
+        // "End session" is offered once landed, and stays while the sim is offline
+        // (the last known phase is kept), so shutting X-Plane down on the stand
+        // does not take it away.
+        var endButtons = doc.querySelectorAll('[data-end-session]');
+        for (var e = 0; e < endButtons.length; e++) setHidden(endButtons[e], !(v && v.landed));
+
         if (!v) return;
 
         var labels = doc.querySelectorAll('[data-phase-label]');
@@ -138,5 +148,5 @@
         setHidden(card.querySelector('[data-phase-foot]'), !v.previous && !v.next);
     }
 
-    return { view: view, apply: apply, GO_AROUND_PHASES: GO_AROUND_PHASES };
+    return { view: view, apply: apply, GO_AROUND_PHASES: GO_AROUND_PHASES, LANDED_PHASES: LANDED_PHASES };
 }));
