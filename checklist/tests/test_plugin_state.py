@@ -577,6 +577,59 @@ class TestPluginStateRequireAllVisible(_Base):
         self.assertNotIn(self.req_item.pk, resp["checked"])
 
 
+class TestHiddenItemDoesNotSkipOptionals(_Base):
+    """Issue 104: a hidden (warn-only) item that auto-checks must not skip the
+    optional items before it; only a visible item justifies that."""
+
+    def setUp(self):
+        super().setUp()
+        self.optional_attr = Attribute.objects.create(pk=4, title="Optional", order=1)
+        self.info_attr = Attribute.objects.create(pk=3, title="NoActionNeed", order=3)
+        # Optional on, Informational off (so attr-3 items are hidden warn rows).
+        FlightSessionAttribute.objects.create(
+            flight_session=self.session, attribute=self.optional_attr, is_active=True
+        )
+        self.opt_item = CheckItemFactory(
+            procedure=self.procedure, step=1,
+            attributes=[self.optional_attr], auto_check_rule=RULE_PARKING_BRAKE_OFF,
+        )
+
+    def _poll(self):
+        datarefs = {RULE_PARKING_BRAKE_ON["dataref"]: 1}
+        return _post(self.client, self._valid_body(datarefs=datarefs), key=self.raw_key).json()
+
+    def test_hidden_item_checks_itself_but_does_not_skip_optionals(self):
+        hidden = CheckItemFactory(
+            procedure=self.procedure, step=2,
+            attributes=[self.info_attr], auto_check_rule=RULE_PARKING_BRAKE_ON,
+        )
+        resp = self._poll()
+        self.assertIn(hidden.pk, resp["checked"])
+        self.assertNotIn(self.opt_item.pk, resp["skipped"])
+        self.assertFalse(
+            FlightItemState.objects.filter(
+                flight_session=self.session, checklist_item=self.opt_item
+            ).exists()
+        )
+
+    def test_visible_item_still_skips_optionals(self):
+        visible = CheckItemFactory(
+            procedure=self.procedure, step=2, auto_check_rule=RULE_PARKING_BRAKE_ON,
+        )
+        resp = self._poll()
+        self.assertIn(visible.pk, resp["checked"])
+        self.assertIn(self.opt_item.pk, resp["skipped"])
+
+    def test_hidden_item_blocks_while_its_rule_fails(self):
+        hidden = CheckItemFactory(
+            procedure=self.procedure, step=2,
+            attributes=[self.info_attr], auto_check_rule=RULE_PARKING_BRAKE_OFF,
+        )
+        resp = self._poll()
+        self.assertNotIn(hidden.pk, resp["checked"])
+        self.assertNotIn(self.opt_item.pk, resp["skipped"])
+
+
 class TestWindLoadItem(_Base):
     """
     CDU Preflight "Wind" (pk 213): loading winds into the FMC lights the EXEC
