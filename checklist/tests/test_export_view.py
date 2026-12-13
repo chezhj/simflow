@@ -61,3 +61,18 @@ class ExportChecklistViewTests(TestCase):
 
         # Assert auto-continue lines are present
         self.assertIn("sw_continue", content)
+
+    def test_export_ignores_flight_data_info(self):
+        """Tokens live in `info`; the xChecklist export prints `setting` only."""
+        plain = self.view(self._request()).content
+        self.checkitem.info = "{ofp.v1} · {ofp.vr} · {ofp.v2}"
+        self.checkitem.save()
+        with_info = self.view(self._request()).content
+        self.assertEqual(with_info, plain)
+        self.assertNotIn(b"{", with_info)
+        self.assertNotIn(b"ofp.", with_info)
+
+    def _request(self):
+        request = self.factory.get("/export/")
+        request.session = {"attrib": []}
+        return request

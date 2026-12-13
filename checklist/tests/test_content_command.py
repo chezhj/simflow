@@ -373,3 +373,29 @@ class TestSlugReuseWithoutPrune(ContentCommandTestCase):
                 _import(fixture)
 
         self.assertTrue(Procedure.objects.filter(pk=self.procedure.pk).exists())
+
+
+class TestInfoField(ContentCommandTestCase):
+    """CheckItem.info (flight-data tokens) round-trips through the import."""
+
+    def test_item_without_info_key_keeps_the_empty_default(self):
+        _import(_write_fixture(self._tmp(), "f.json", self._fixture_of_current_content()))
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.info, "")
+
+    def test_info_is_imported_and_removed_again(self):
+        data = self._fixture_of_current_content()
+        data[2]["fields"]["info"] = "{ofp.crz_alt}"
+        _import(_write_fixture(self._tmp(), "with.json", data))
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.info, "{ofp.crz_alt}")
+
+        del data[2]["fields"]["info"]
+        _import(_write_fixture(self._tmp(), "without.json", data))
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.info, "")
+
+    def _tmp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        return Path(directory.name)
