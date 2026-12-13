@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from checklist.models import FlightSession, Procedure
-from checklist.tests.testFactories import SOPFactory
+from checklist.tests.testFactories import CheckItemFactory, SOPFactory
 
 User = get_user_model()
 
@@ -26,7 +26,9 @@ class _Base(TestCase):
         self.user = User.objects.create_user(username="pilot", password="pw")
         self.profile = self.user.profile
         sop = SOPFactory()
-        Procedure.objects.create(title="P", step=1, slug="p1", sop=sop)
+        proc = Procedure.objects.create(title="P", step=1, slug="p1", sop=sop)
+        Procedure.objects.create(title="Q", step=2, slug="p2", sop=sop)
+        CheckItemFactory(procedure=proc)
         self.flight = FlightSession.objects.create(user_profile=self.profile)
 
     def _client(self):
@@ -132,3 +134,68 @@ class TestEndFlight(_Base):
         laptop.post(reverse("checklist:start"), {"action": "new_flight"})
         self.assertFalse(FlightSession.objects.get(pk=self.flight.pk).is_active)
         self.assertEqual(_poll_connected(phone).status_code, 302)
+
+
+class TestCrewRolesAcrossDevices(_Base):
+    def setUp(self):
+        super().setUp()
+        self.flight.pilot_role = "PF"
+        self.flight.pilot_function = "C"
+        self.flight.save()
+
+    def test_second_device_gets_the_crew_roles(self):
+        phone = self._client()
+        resp = phone.get(reverse("checklist:detail", args=["p1"]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(phone.session["dual_mode"])
+        self.assertEqual(phone.session["pilot_role"], "PF")
+        self.assertEqual(phone.session["captain_role"], "C")
+        self.assertContains(resp, 'id="pilot_role"')
+
+    def test_single_pilot_flight_is_single_pilot_on_the_second_device(self):
+        FlightSession.objects.filter(pk=self.flight.pk).update(
+            pilot_role="SOLO", pilot_function="BOTH"
+        )
+        phone = self._client()
+        resp = phone.get(reverse("checklist:detail", args=["p1"]))
+        self.assertNotContains(resp, 'id="pilot_role"')
+        self.assertFalse(phone.session["dual_mode"])
+
+    def test_toggle_is_stored_on_the_flight_and_reaches_the_other_device(self):
+        laptop, phone = self._client(), self._client()
+        laptop.get(reverse("checklist:detail", args=["p1"]))
+        laptop.post(
+            reverse("checklist:update_session_role"),
+            {"pilot_role": "PM", "captain_role": "FO"},
+        )
+        flight = FlightSession.objects.get(pk=self.flight.pk)
+        self.assertEqual((flight.pilot_role, flight.pilot_function), ("PM", "FO"))
+        phone.get(reverse("checklist:detail", args=["p1"]))
+        self.assertEqual(phone.session["pilot_role"], "PM")
+        self.assertEqual(phone.session["captain_role"], "FO")
+
+
+class TestOnlyUseCountsAsActivity(_Base):
+    def setUp(self):
+        super().setUp()
+        self.stale = timezone.now() - timedelta(hours=3)
+        FlightSession.objects.filter(pk=self.flight.pk).update(last_activity=self.stale)
+
+    def _activity(self):
+        return FlightSession.objects.get(pk=self.flight.pk).last_activity
+
+    def test_poll_does_not_keep_the_flight_alive(self):
+        self._client().get("/api/poll/")
+        self.assertEqual(self._activity(), self.stale)
+
+    def test_page_view_does(self):
+        self._client().get(reverse("checklist:detail", args=["p1"]))
+        self.assertGreater(self._activity(), self.stale)
+
+    def test_poll_still_sees_an_expired_flight_as_ended(self):
+        FlightSession.objects.filter(pk=self.flight.pk).update(
+            last_activity=timezone.now() - timedelta(hours=13)
+        )
+        data = self._client().get("/api/poll/").json()
+        self.assertFalse(data["sim_connected"])
+        self.assertFalse(FlightSession.objects.get(pk=self.flight.pk).is_active)

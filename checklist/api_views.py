@@ -30,12 +30,12 @@ _POLL_SOURCE_BY_STATUS = {
 }
 
 
-def _get_flight_session(request):
+def _get_flight_session(request, touch=True):
     """
     Return the active FlightSession for this request, or None.
     Looks up session_key stored in the Django session.
     """
-    return get_active_flight_session(request)
+    return get_active_flight_session(request, touch=touch)
 
 
 def _parse_body(request):
@@ -63,7 +63,8 @@ def poll_view(request):
     poll_started = datetime.now(tz=timezone.utc)
     server_time = int(poll_started.timestamp())
 
-    session = _get_flight_session(request)
+    # The poll runs in every open tab, so it must not count as use of the flight.
+    session = _get_flight_session(request, touch=False)
     if session is None:
         return JsonResponse(
             {"checked_items": [], "sim_connected": False, "last_seen": 0, "server_time": server_time}

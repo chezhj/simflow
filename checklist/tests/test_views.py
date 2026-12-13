@@ -31,7 +31,13 @@ def _create_session_with_flight(request, attr_ids, extra_session=None):
     Create a FlightSession with the given active attribute IDs, store its key
     in the request session, and return the FlightSession.
     """
+    extra = extra_session or {}
     session = FlightSession.objects.create()
+    if extra.get("dual_mode"):
+        # The crew roles live on the flight; the session copies are derived from it.
+        session.pilot_role = extra["pilot_role"]
+        session.pilot_function = extra["captain_role"]
+        session.save(update_fields=["pilot_role", "pilot_function"])
     all_attrs = Attribute.objects.all()
     for attr in all_attrs:
         FlightSessionAttribute.objects.create(

@@ -25,6 +25,7 @@ from .models import FlightSession
 TOUCH_INTERVAL = timedelta(seconds=60)
 
 _CACHE_ATTR = "_active_flight_session"
+_TOUCHED_ATTR = "_active_flight_session_touched"
 
 
 def idle_timeout() -> timedelta:
@@ -41,15 +42,56 @@ def expire_if_idle(flight_session, now=None) -> bool:
     return True
 
 
-def get_active_flight_session(request):
+def _touch(request, found):
+    """Stamp last_activity, at most once a minute and once per request."""
+    if found is None or getattr(request, _TOUCHED_ATTR, False):
+        return
+    setattr(request, _TOUCHED_ATTR, True)
+    now = timezone.now()
+    if now - found.last_activity > TOUCH_INTERVAL:
+        FlightSession.objects.filter(pk=found.pk).update(last_activity=now)
+        found.last_activity = now
+
+
+def sync_crew_state(request, flight_session):
+    """
+    Make this browser's crew keys (dual_mode, pilot_role, captain_role) match
+    the flight, which is where they are stored for every device.
+
+    Only writes when something differs, so it costs nothing on a request that
+    already agrees. A single-pilot flight clears the role keys.
+    """
+    store = request.session
+    if flight_session.pilot_role == "SOLO":
+        if store.get("dual_mode") or store.get("flight_session_key") != flight_session.session_key:
+            store["dual_mode"] = False
+            store.pop("pilot_role", None)
+            store.pop("captain_role", None)
+    else:
+        want = (True, flight_session.pilot_role, flight_session.pilot_function)
+        have = (store.get("dual_mode"), store.get("pilot_role"), store.get("captain_role"))
+        if want != have:
+            store["dual_mode"], store["pilot_role"], store["captain_role"] = want
+    if store.get("flight_session_key") != flight_session.session_key:
+        store["flight_session_key"] = flight_session.session_key
+
+
+def get_active_flight_session(request, touch=True):
     """
     The request's active FlightSession (with ``flight_info`` joined), or None.
 
     One query, cached on the request, so the view and the context processors
     share it. Call ``forget_flight_session`` after ending a flight.
+
+    ``touch`` marks the request as use of the flight (``last_activity``). Pass
+    False for the poll loop and for context processors: an open tab polling
+    all night must not keep a landed flight alive.
     """
     if hasattr(request, _CACHE_ATTR):
-        return getattr(request, _CACHE_ATTR)
+        found = getattr(request, _CACHE_ATTR)
+        if touch:
+            _touch(request, found)
+        return found
 
     session_key = request.session.get("flight_session_key")
     user = getattr(request, "user", None)
@@ -71,18 +113,18 @@ def get_active_flight_session(request):
         .order_by("-created_at", "-pk")
         .first()
     )
+    if found is not None and expire_if_idle(found):
+        found = None
     if found is not None:
-        now = timezone.now()
-        if expire_if_idle(found, now):
-            found = None
-        elif now - found.last_activity > TOUCH_INTERVAL:
-            FlightSession.objects.filter(pk=found.pk).update(last_activity=now)
-            found.last_activity = now
+        sync_crew_state(request, found)
     setattr(request, _CACHE_ATTR, found)
+    if touch:
+        _touch(request, found)
     return found
 
 
 def forget_flight_session(request):
     """Drop the per-request cache after a flight was ended or replaced."""
-    if hasattr(request, _CACHE_ATTR):
-        delattr(request, _CACHE_ATTR)
+    for attr in (_CACHE_ATTR, _TOUCHED_ATTR):
+        if hasattr(request, attr):
+            delattr(request, attr)

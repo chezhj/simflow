@@ -35,6 +35,6 @@ def temperature_context(request):
     SimBrief plan's, else ``""``. A visitor without a flight session costs no query.
     """
     session = getattr(request, "session", None)
-    flight_session = get_active_flight_session(request) if session is not None else None
+    flight_session = get_active_flight_session(request, touch=False) if session is not None else None
     sb_temp = session.get("sb_temp", "") if session is not None else ""
     return {"temp": temperature_info(flight_session, sb_temp)}

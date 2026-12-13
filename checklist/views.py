@@ -950,7 +950,8 @@ def procedure_detail(request, slug=None, pk=None):
     # but have an auto_check_rule that can fail and needs to gate the pilot).
     shown_items = _visible_items(allitems, active_attr_ids)
 
-    # Roles still come from session (migrated to FlightSession in a later step)
+    # Kept in the session for the templates; get_active_flight_session has just
+    # synced them from the flight, so a second device sees the same crew roles.
     pilot_role = request.session.get("pilot_role", None)
     captain_role = request.session.get("captain_role", None)
     dual_mode = request.session.get("dual_mode", False)
@@ -1153,6 +1154,17 @@ def update_session_role(request):
         captain_role = request.POST.get("captain_role", "FO")
         request.session["pilot_role"] = pilot_role
         request.session["captain_role"] = captain_role
+        # Stored on the flight too, so every device of the account sees the toggle.
+        flight_session = get_active_flight_session(request)
+        if (
+            flight_session is not None
+            and flight_session.pilot_role != "SOLO"
+            and pilot_role in ("PF", "PM")
+            and captain_role in ("C", "FO")
+        ):
+            flight_session.pilot_role = pilot_role
+            flight_session.pilot_function = captain_role
+            flight_session.save(update_fields=["pilot_role", "pilot_function"])
         return JsonResponse(
             {"success": True, "pilot_role": pilot_role, "captain_role": captain_role}
         )
