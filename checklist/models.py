@@ -342,6 +342,11 @@ class FlightSession(models.Model):
     active_phase = models.CharField(max_length=50, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     last_plugin_contact = models.DateTimeField(null=True, blank=True)
+    last_activity = models.DateTimeField(
+        default=timezone.now,
+        help_text="Last time a browser or the plugin used this flight. A flight idle "
+                  "for FLIGHT_SESSION_IDLE_HOURS is ended (checklist/flight_session.py).",
+    )
     # Reported by the plugin on every request via X-Plugin-Version. Stored so
     # the browser can warn about an outdated plugin: the plugin itself only
     # learns its status from an API response and writes it to X-Plane's
