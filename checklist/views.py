@@ -554,6 +554,9 @@ def profile_view(request):
     # Auto-fetch OFP on first visit when none is cached yet
     if simbrief_id and not request.session.get("sb_origin"):
         _fetch_and_cache_simbrief(request, simbrief_id)
+        # A flight may already be active without a plan (started before one was
+        # loaded, or the session's plan keys were lost): hand it the plan too.
+        _refresh_active_flight_info(request)
 
     # Consume mismatch flag set by get_plan
     ofp_mismatch = request.session.pop("sb_ofp_mismatch", False)
