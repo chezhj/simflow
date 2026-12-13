@@ -212,6 +212,17 @@ class TestEdgeCases(SimpleTestCase):
         self.assertEqual(out["ofp.vr"], "140")
         self.assertEqual(out["ofp.to_flaps"], "5")
 
+    def test_zero_transition_values_are_not_set(self):
+        out = _extract(
+            _plan(
+                general="<initial_altitude>0</initial_altitude>",
+                origin_extra="<trans_alt>0</trans_alt>",
+                dest_extra="<trans_level>0</trans_level>",
+            )
+        )
+        for key in ("ofp.orig_trans_alt", "ofp.dest_trans_lvl", "ofp.crz_alt"):
+            self.assertNotIn(key, out)
+
     def test_wind_needs_both_parts_and_pads_direction(self):
         out = _extract(_plan(general="<avg_wind_dir>7</avg_wind_dir><avg_wind_spd>5</avg_wind_spd>"))
         self.assertEqual(out["ofp.avg_wind"], "007/5")

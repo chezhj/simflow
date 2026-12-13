@@ -48,7 +48,7 @@ def _fmt_int(number: int) -> str:
 def _level(value: str | None) -> str | None:
     """Feet to a flight level: 37000 -> FL370, 04000 -> FL040."""
     number = _int(value)
-    if number is None or number < 0:
+    if number is None or number <= 0:  # 0 is SimBrief's "not set", not FL000
         return None
     return f"FL{number // 100:03d}"
 
@@ -97,7 +97,7 @@ def _general(root: Element, out: dict) -> None:
             out[f"ofp.{key}"] = f"{_fmt_int(elev)} ft"
 
     trans_alt = _int(_text(root, "origin/trans_alt"))
-    if trans_alt is not None and trans_alt >= 0:
+    if trans_alt is not None and trans_alt > 0:  # 0 is "not set"
         out["ofp.orig_trans_alt"] = str(trans_alt)
     _put(out, "ofp.dest_trans_lvl", _level(_text(root, "destination/trans_level")))
     _put(out, "ofp.crz_alt", _level(_text(root, "general/initial_altitude")))

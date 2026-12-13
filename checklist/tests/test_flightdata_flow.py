@@ -109,6 +109,19 @@ class TestOfpFlow(ViewTestCase):
         self.assertEqual(info.destination_icao, "LFPG")
         self.assertEqual(info.ofp, {"ofp.ci": "99"})
 
+    def test_profile_auto_fetch_fills_flight_info_of_a_running_flight(self):
+        start = self._start({})
+        key = start.session["flight_session_key"]
+        request = self.create_request_with_session(
+            "/",
+            session_data={"flight_session_key": key, "sb_simbrief_id": "12345"},
+        )
+        request.user = Mock(is_authenticated=False)
+        with patch("checklist.simbrief.requests.get", return_value=_plan_response()):
+            profile_view(request)
+        info = FlightInfo.objects.get(flight_session__session_key=key)
+        self.assertEqual(info.ofp["ofp.v2"], "130")
+
     def test_get_plan_without_a_session_touches_no_flight_info(self):
         self._get_plan()
         self.assertEqual(FlightInfo.objects.count(), 0)
