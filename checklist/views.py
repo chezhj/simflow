@@ -18,6 +18,7 @@ from checklist.simbrief import SimBrief
 
 from . import flight_phase
 from .flightdata.render import render_info
+from .flightdata.panel import flight_panel
 from .flightdata.resolve import values_for
 from .models import (
     Attribute,
@@ -1057,6 +1058,10 @@ def procedure_detail(request, slug=None, pk=None):
         ),
         "conditional_proc_slugs_json": json.dumps(conditional_proc_slugs),
         "flight_session": flight_session,
+        "flight_panel": flight_panel(
+            flight_session,
+            temperature_info(flight_session, request.session.get("sb_temp", "")),
+        ),
         "poll_interval_ms": settings.POLL_INTERVAL_MS,
     }
     return TemplateResponse(request, "checklist/detail.html", context)
@@ -1102,7 +1107,7 @@ def idle_view(request):
     if not session_key:
         return HttpResponseRedirect(reverse("checklist:start"))
     try:
-        flight_session = FlightSession.objects.get(
+        flight_session = FlightSession.objects.select_related("flight_info").get(
             session_key=session_key, is_active=True
         )
     except FlightSession.DoesNotExist:
@@ -1146,6 +1151,10 @@ def idle_view(request):
         "next_linear_proc": next_linear_proc,
         "scroll_target_slug": next_linear_proc.slug if next_linear_proc else "",
         "flight_session": flight_session,
+        "flight_panel": flight_panel(
+            flight_session,
+            temperature_info(flight_session, request.session.get("sb_temp", "")),
+        ),
         "keep_screen_on": _keep_screen_on(flight_session),
         "poll_interval_ms": settings.POLL_INTERVAL_MS,
         # The hub card's stepper; the live phase itself arrives with each poll.

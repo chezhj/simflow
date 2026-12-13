@@ -1,0 +1,23 @@
+<section class="fdp" aria-label="Flight data" data-flight-panel data-default="{{ flight_panel.default }}">
+    <div class="fdp-toggle" role="group" aria-label="Flight data side">
+        {% for side in flight_panel.sides %}
+            <button type="button" class="fdp-toggle-btn" data-fdp-side="{{ side.key }}"
+                    aria-pressed="{% if side.key == flight_panel.default %}true{% else %}false{% endif %}">{{ side.label }}</button>
+        {% endfor %}
+    </div>
+    {% for side in flight_panel.sides %}
+        <div class="fdp-grid{% if side.key != flight_panel.default %} js-hidden{% endif %}" data-fdp-grid="{{ side.key }}">
+            {% for cell in side.cells %}
+                <div class="flight-info-card{% if cell.wide %} flight-info-card--wide{% endif %}"{% if cell.token %} data-token="{{ cell.token }}"{% endif %}>
+                    {% if cell.temp %}
+                        <div class="flight-info-label">{{ cell.label }}<span data-temp-source>{% if cell.sim %} (sim){% endif %}</span></div>
+                        <div class="flight-info-value" data-temp-value>{{ cell.text }}</div>
+                    {% else %}
+                        <div class="flight-info-label">{{ cell.label }}</div>
+                        <div class="flight-info-value">{{ cell.text }}</div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    {% endfor %}
+</section>
