@@ -13,6 +13,7 @@
     <script src="{% static 'checklist/wakelock.js' %}"></script>
     <script src="{% static 'checklist/flight-phase.js' %}"></script>
     <script src="{% static 'checklist/temperature.js' %}"></script>
+    <script src="{% static 'checklist/live-values.js' %}"></script>
     <script src="{% static 'checklist/flight-data-panel.js' %}"></script>
 {% endblock head %}
 
@@ -316,6 +317,7 @@
                completion). After the race guard, as in detail.html. */
             SimFlowPhase.apply(data);
             SimFlowTemp.apply(data);
+            SimFlowLive.apply(data);
 
             /* Server-clock cursor (see detail.html) — avoids browser clock skew
                dropping a between-polls state update. */

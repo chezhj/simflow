@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .flight_phase import validate_definitions
+from .live_values import validate_live_definitions
 
 
 def _generate_session_key():
@@ -74,11 +75,23 @@ class SOP(models.Model):
                   "flight_phase.validate_definitions.",
     )
 
+    live_signals = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Where the connection bar's extra live values come from for this "
+                  "aircraft: {heading_deg, mach, wind_dir_deg, wind_kt: {dataref, scale} "
+                  "| {datarefs, combine}}. Ground speed, IAS and altitude reuse "
+                  "phase_signals. Validated by live_values.validate_live_definitions.",
+    )
+
     def clean(self):
         super().clean()
         errors = validate_definitions(self.phase_signals)
         if errors:
             raise ValidationError({"phase_signals": errors})
+        errors = validate_live_definitions(self.live_signals)
+        if errors:
+            raise ValidationError({"live_signals": errors})
 
     def __str__(self) -> str:
         return f"{self.icao_code} v{self.content_version}"

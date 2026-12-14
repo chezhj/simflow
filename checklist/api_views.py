@@ -7,9 +7,9 @@ from django.conf import settings
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET, require_POST
 
-from . import flight_phase
+from . import flight_phase, live_values
 from .flight_session import get_active_flight_session
-from .models import Attribute, CheckItem, FlightItemState, FlightSession, FlightSessionAttribute, IdleDataref, Procedure
+from .models import Attribute, CheckItem, FlightItemState, FlightSession, FlightSessionAttribute, IdleDataref, Procedure, SOP
 from .phase import DONE_STATUSES, PhaseContext, active_attribute_ids, phase_state
 from .rules import collect_datarefs, collect_leaf_evaluations, evaluate_rule
 from .temperature import SIM_FRESH_SECONDS, temperature_info
@@ -221,6 +221,17 @@ def poll_view(request):
     if sim_connected and session.plugin_version:
         plugin_status = plugin_status_for_version(session.plugin_version)
 
+    live = []
+    phase = flight_phase.PhaseState.from_dict(session.flight_phase_state).phase
+    if sim_connected:
+        signal_defs = SOP.objects.order_by("pk").values_list(
+            "phase_signals", "live_signals"
+        ).first() or ({}, {})
+        group = flight_phase.PHASE_INFO[phase].group if phase else None
+        live = live_values.live_values(
+            group, signal_defs[0], signal_defs[1], last_state
+        )
+
     response = {
         "checked_items": checked_items,
         "plugin_status": plugin_status,
@@ -245,6 +256,9 @@ def poll_view(request):
         # Flight phase of the aircraft. Not phase_state, which is checklist
         # completion. None until the sim has been seen on an aircraft that has
         # signal definitions.
+        # Live values for the connection bar, formatted for the current phase
+        # group. Empty without the sim, so the bar shows route and phase only.
+        "live": live,
         "flight_phase": flight_phase.describe(
             flight_phase.PhaseState.from_dict(session.flight_phase_state)
         ),
