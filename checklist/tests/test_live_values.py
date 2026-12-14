@@ -80,20 +80,24 @@ class TestFormatting(SimpleTestCase):
     def values(self, group, snap=None):
         return live_values.live_values(group, PHASE_DEFS, LIVE_DEFS, self.snap if snap is None else snap)
 
-    def test_on_the_ground_shows_ground_speed_and_heading(self):
+    def test_on_the_ground_shows_ground_speed_heading_and_wind(self):
         items = self.values(flight_phase.GROUND)
-        self.assertEqual([i["key"] for i in items], ["gs", "hdg"])
-        self.assertEqual(by_key(items), {"gs": "10", "hdg": "005"})
+        self.assertEqual([i["key"] for i in items], ["gs", "hdg", "wind"])
+        self.assertEqual(by_key(items), {"gs": "10", "hdg": "005", "wind": "097/48"})
 
     def test_the_runway_counts_as_ground(self):
-        self.assertEqual([i["key"] for i in self.values(flight_phase.RUNWAY)], ["gs", "hdg"])
+        self.assertEqual([i["key"] for i in self.values(flight_phase.RUNWAY)], ["gs", "hdg", "wind"])
 
     def test_airborne_shows_altitude_ias_mach_and_wind(self):
         items = self.values(flight_phase.AIRBORNE)
         self.assertEqual([i["key"] for i in items], ["alt", "ias", "mach", "wind"])
         self.assertEqual(
-            by_key(items), {"alt": "35010", "ias": "251", "mach": ".78", "wind": "097/48"}
+            by_key(items), {"alt": "FL350", "ias": "251", "mach": ".78", "wind": "097/48"}
         )
+
+    def test_altitude_reads_as_a_flight_level(self):
+        items = self.values(flight_phase.AIRBORNE, {**self.snap, ALT: 9960})
+        self.assertEqual(by_key(items)["alt"], "FL100")
 
     def test_low_mach_is_left_out(self):
         items = self.values(flight_phase.AIRBORNE, {**self.snap, MACH: 0.30})
@@ -111,7 +115,7 @@ class TestFormatting(SimpleTestCase):
         self.assertEqual(self.values(flight_phase.AIRBORNE, {}), [])
 
     def test_unknown_group_falls_back_to_the_ground_set(self):
-        self.assertEqual([i["key"] for i in self.values(None)], ["gs", "hdg"])
+        self.assertEqual([i["key"] for i in self.values(None)], ["gs", "hdg", "wind"])
 
     def test_no_definitions_gives_an_empty_list(self):
         self.assertEqual(live_values.live_values(flight_phase.AIRBORNE, {}, {}, self.snap), [])
@@ -170,12 +174,12 @@ class TestPoll(TestCase):
         )
         self.assertEqual(
             by_key(self.poll()["live"]),
-            {"alt": "35000", "ias": "250", "mach": ".78", "wind": "097/48"},
+            {"alt": "FL350", "ias": "250", "mach": ".78", "wind": "097/48"},
         )
 
     def test_ground_values(self):
-        self.seen(flight_phase.Phase.TAXI_OUT, {GS: 5 / flight_phase.MS_TO_KT, HDG: 90})
-        self.assertEqual(by_key(self.poll()["live"]), {"gs": "5", "hdg": "090"})
+        self.seen(flight_phase.Phase.TAXI_OUT, {GS: 5 / flight_phase.MS_TO_KT, HDG: 90, WIND_DIR: 270, WIND_KT: 8})
+        self.assertEqual(by_key(self.poll()["live"]), {"gs": "5", "hdg": "090", "wind": "270/8"})
 
     def test_empty_once_the_plugin_has_gone_quiet(self):
         self.seen(flight_phase.Phase.CRUISE, {ALT: 35000, IAS: 250}, age=3600)

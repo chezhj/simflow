@@ -221,7 +221,7 @@ Detects which of 11 phases the aircraft is in (stand … on block). Display only
 
 ### Live values in the connection bar (`checklist/live_values.py`)
 
-The bar shows what the sim reports now, never plan values (those are in the profile and the sidebar panel). `live_values(group, phase_defs, live_defs, snapshot)` returns ready-made `{key, label, value}` items for the phase group: ground speed and heading on the ground and runway, altitude, IAS, Mach and wind (`097/48`) in the air. The poll returns them as `live` (empty without the sim) and `live-values.js` (`SimFlowLive.apply`, from both poll loops) draws them into the `[data-live-values]` containers: `.conn-meta` from 900px, a `.live-row` inside `.phase-row` below.
+The bar shows what the sim reports now, never plan values (those are in the profile and the sidebar panel). `live_values(group, phase_defs, live_defs, snapshot)` returns ready-made `{key, label, value}` items for the phase group: ground speed, heading and wind on the ground and runway, flight level (always `FLnnn` for now, not yet limited to above the transition level), IAS, Mach and wind (`097/48`) in the air. The poll returns them as `live` (empty without the sim) and `live-values.js` (`SimFlowLive.apply`, from both poll loops) draws them into the `[data-live-values]` containers: `.conn-meta` from 900px, a `.live-row` inside `.phase-row` below.
 - Ground speed, IAS and altitude reuse `SOP.phase_signals`. Heading, Mach and wind come from `SOP.live_signals` in the fixture (same entry format, no rules, fixed array indexes only), validated on import and in `SOP.clean`. They join the plugin's `watch` list on every tick, so no plugin change is needed to add one.
 
 ### Export (`checklist/export_view.py`)

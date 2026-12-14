@@ -23,7 +23,7 @@ MACH_SHOWN_FROM = 0.4
 
 # Header items per phase group, in order. Unknown phase counts as airborne only
 # when the aircraft is clearly flying; with no phase we show the ground set.
-GROUND_ITEMS = ("gs", "hdg")
+GROUND_ITEMS = ("gs", "hdg", "wind")
 AIRBORNE_ITEMS = ("alt", "ias", "mach", "wind")
 ITEMS = {GROUND: GROUND_ITEMS, RUNWAY: GROUND_ITEMS, AIRBORNE: AIRBORNE_ITEMS}
 
@@ -109,7 +109,9 @@ def _items(raw: Raw, key: str):
     if key == "hdg" and raw.hdg is not None:
         return "HDG", f"{round(raw.hdg) % 360:03d}"
     if key == "alt" and raw.alt is not None:
-        return "ALT ft", _int(round(raw.alt, -1) if abs(raw.alt) >= 1000 else raw.alt)
+        # Always FL for now. Strictly it is a flight level only above the
+        # transition level, and the indicated altitude is QNH-corrected below it.
+        return "ALT", f"FL{max(round(raw.alt / 100), 0):03d}"
     if key == "ias" and raw.ias is not None:
         return "IAS kt", _int(raw.ias)
     if key == "mach" and raw.mach is not None and raw.mach >= MACH_SHOWN_FROM:
