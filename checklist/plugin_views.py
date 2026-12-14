@@ -607,8 +607,12 @@ def plugin_state(request):
                     # rule first — if it fires, auto-check it; otherwise skip it.
                     # RequireAllVisible mode never skips: the gate already stops at
                     # the first not-done item, so there is nothing to resolve here.
+                    # A hidden item (warn-only, Informational off) auto-checks itself
+                    # but must not skip earlier optionals: only an item the pilot
+                    # can see justifies passing over the ones before it.
+                    can_skip = not require_all and item.shouldshow(active_attr_ids)
                     for candidate in sequence:
-                        if require_all:
+                        if not can_skip:
                             break
                         if candidate.step >= item.step:
                             break
