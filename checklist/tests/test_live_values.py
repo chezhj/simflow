@@ -27,10 +27,10 @@ _SOP = next(o["fields"] for o in CONTENT if o["model"] == "checklist.sop")
 PHASE_DEFS = _SOP["phase_signals"]
 LIVE_DEFS = _SOP["live_signals"]
 
-HDG = "sim/cockpit2/gauges/indicators/heading_AHARS_deg_mag_pilot"
+HDG = "laminar/B738/nd/hdg_mag"
 WIND_DIR = "sim/cockpit2/gauges/indicators/wind_heading_deg_mag"
 WIND_KT = "sim/cockpit2/gauges/indicators/wind_speed_kts"
-MACH = "sim/flightmodel/misc/machno"
+MACH = "laminar/B738/autopilot/airspeed_mach"
 GS = "sim/flightmodel/position/groundspeed"
 IAS = "sim/flightmodel/position/indicated_airspeed"
 ALT = "sim/cockpit2/gauges/indicators/altitude_ft_pilot"
