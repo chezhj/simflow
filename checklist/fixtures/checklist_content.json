@@ -5,8 +5,8 @@
     "fields": {
       "name": "Boeing 737-800",
       "icao_code": "B738",
-      "content_version": "1.9.0",
-      "release_notes": "- Check items now show flight plan values (SimBrief OFP) as chips next to the SOP text: cruise and landing altitude, runway and heading, callsign, route fields, ZFW, reserves, cost index, wind, ISA deviation, transition altitude and level, takeoff flaps, V-speeds, SEL temperature, fuel and payload. Without a plan the chips are simply absent.\n- Takeoff Flaps (CDU preflight) now says \"As calculated\" instead of \"As calculated (5)\"; the flap setting comes from the plan chip, so without a plan the usual setting is no longer hinted.",
+      "content_version": "1.10.0",
+      "release_notes": "- The connection bar now shows live values from the sim: ground speed, heading and wind on the ground, flight level, IAS, Mach and wind in the air.\n- Check items now show flight plan values (SimBrief OFP) as chips next to the SOP text: cruise and landing altitude, runway and heading, callsign, route fields, ZFW, reserves, cost index, wind, ISA deviation, transition altitude and level, takeoff flaps, V-speeds, SEL temperature, fuel and payload. Without a plan the chips are simply absent.\n- Takeoff Flaps (CDU preflight) now says \"As calculated\" instead of \"As calculated (5)\"; the flap setting comes from the plan chip, so without a plan the usual setting is no longer hinted.",
       "updated_at": "2026-12-13T08:26:30.280210Z",
       "phase_signals": {
         "ground_speed_kt": {
@@ -74,6 +74,20 @@
           "in": [
             7
           ]
+        }
+      },
+      "live_signals": {
+        "heading_deg": {
+          "dataref": "laminar/B738/nd/hdg_mag"
+        },
+        "mach": {
+          "dataref": "laminar/B738/autopilot/airspeed_mach"
+        },
+        "wind_dir_deg": {
+          "dataref": "sim/cockpit2/gauges/indicators/wind_heading_deg_mag"
+        },
+        "wind_kt": {
+          "dataref": "sim/cockpit2/gauges/indicators/wind_speed_kts"
         }
       }
     }

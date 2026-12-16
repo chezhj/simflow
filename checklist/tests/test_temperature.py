@@ -83,32 +83,14 @@ class TestScreensShowBestTemperature(TestCase):
         self.assertContains(response, "-4°C")
         self.assertNotContains(response, "(sim)")
 
-    def test_profile_shows_only_sim_without_plan(self):
-        self._connect(with_plan=False)
-        response = self.client.get("/")
-        self.assertContains(response, "5°C")
-        self.assertNotContains(response, "(plan)")
-
-    def test_header_shows_sim_with_plan(self):
+    def test_header_carries_live_values_not_plan_values(self):
+        # The bar shows live sim values (live-values.js); plan values such as
+        # temperature, runway and flaps live in the profile and the sidebar.
         self._connect()
         response = self.client.get("/")
-        self.assertContains(response, 'data-temp-value>5°C<')
-        self.assertContains(response, "Temp<span data-temp-source> (sim)</span>")
-
-    def test_header_falls_back_to_plan(self):
-        self._connect(age=60)
-        response = self.client.get("/")
-        self.assertContains(response, 'data-temp-value>-4°C<')
-
-    def test_header_without_plan_shows_actual(self):
-        self._connect(with_plan=False)
-        response = self.client.get("/")
-        self.assertContains(response, 'data-temp-value>5°C<')
-        self.assertNotContains(response, ">Rwy<")
-
-    def test_header_without_plan_or_sim_shows_dash(self):
-        response = self.client.get("/")
-        self.assertContains(response, 'data-temp-value>—<')
+        self.assertContains(response, 'data-live-values="meta"')
+        self.assertNotContains(response, 'class="conn-meta-lbl"')
+        self.assertNotContains(response, "conn-meta-val")
 
     def test_poll_carries_the_best_temperature(self):
         self._connect()

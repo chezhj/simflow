@@ -17,7 +17,7 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt  # used inside require_api_key
 from django.views.decorators.http import require_GET, require_POST
 
-from . import flight_phase
+from . import flight_phase, live_values
 from .flight_session import expire_if_idle
 from .models import (
     api_key_digest,
@@ -183,6 +183,14 @@ def _session_log(session_id: int, entry: dict) -> None:
     log_file = _LOG_DIR / f"session_{session_id}.jsonl"
     with open(log_file, "a", encoding="utf-8") as f:
         f.write(json.dumps(entry) + "\n")
+
+
+def _live_definitions():
+    """Live-value definitions of the active SOP ({} when there are none)."""
+    return (
+        SOP.objects.order_by("pk").values_list("live_signals", flat=True).first()
+        or {}
+    )
 
 
 def _phase_definitions():
@@ -700,6 +708,9 @@ def plugin_state(request):
     # Always stream the flight phase signals: the machine runs on every tick,
     # whatever procedure is open.
     watch.extend(flight_phase.watched_datarefs(phase_definitions, datarefs))
+
+    # Always stream the connection bar's live values (heading, Mach, wind).
+    watch.extend(live_values.watched(_live_definitions()))
 
     # Always stream show_rule datarefs so conditional procedures can unlock
     # at any point during flight, not only when the current gate is clear.

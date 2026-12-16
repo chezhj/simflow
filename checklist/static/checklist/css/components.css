@@ -1786,7 +1786,7 @@
 }
 
 
-/* ── Topbar: flight meta items (Rwy / Temp / Flaps) ─────────────── */
+/* ── Topbar: live sim values (GS / ALT / IAS / Wind ...) ────────── */
 
 .conn-meta {
   display: none;
@@ -2817,6 +2817,36 @@
   text-transform: uppercase;
   color: var(--color-amber);
 }
+
+/* Live values on phones and tablets, after the phase name (desktop uses .conn-meta). */
+.live-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.live-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.live-val {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.65);
+  letter-spacing: 0.04em;
+}
+
+.live-lbl {
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.phase-row.is-stale .live-row { display: none; }
 
 @media (min-width: 900px) {
   .phase-row { display: none; }

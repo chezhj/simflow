@@ -36,6 +36,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from checklist.flight_phase import validate_definitions
+from checklist.live_values import validate_live_definitions
 
 # The content models, in dependency order for safe loading.
 CONTENT_MODELS = [
@@ -299,6 +300,12 @@ class Command(BaseCommand):
                     f"checklist.sop pk {obj['pk']}: phase_signals: {problem}"
                     for problem in validate_definitions(
                         obj["fields"].get("phase_signals", {})
+                    )
+                )
+                errors.extend(
+                    f"checklist.sop pk {obj['pk']}: live_signals: {problem}"
+                    for problem in validate_live_definitions(
+                        obj["fields"].get("live_signals", {})
                     )
                 )
 
