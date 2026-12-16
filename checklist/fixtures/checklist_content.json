@@ -78,10 +78,10 @@
       },
       "live_signals": {
         "heading_deg": {
-          "dataref": "sim/cockpit2/gauges/indicators/heading_AHARS_deg_mag_pilot"
+          "dataref": "laminar/B738/nd/hdg_mag"
         },
         "mach": {
-          "dataref": "sim/flightmodel/misc/machno"
+          "dataref": "laminar/B738/autopilot/airspeed_mach"
         },
         "wind_dir_deg": {
           "dataref": "sim/cockpit2/gauges/indicators/wind_heading_deg_mag"
