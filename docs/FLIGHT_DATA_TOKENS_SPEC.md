@@ -127,6 +127,8 @@ The catalogue holds labels and units only. Extraction rules live in the provider
 | `ofp.v1` / `ofp.vr` / `ofp.v2` | V1 / VR / V2 | planned TLR runway `speeds_v1` / `speeds_vr` / `speeds_v2` | int → `119` / `119` / `130` |
 | `ofp.orig_metar` | METAR | `origin/metar` | whitespace collapsed, stripped |
 | `ofp.dest_metar` | METAR | `destination/metar` | same as above |
+| `ofp.orig_wind` | WIND | wind group of `origin/metar` | `097/8`, `097/8G25`, `VRB/6`; KT winds only |
+| `ofp.orig_qnh` | QNH | pressure group of `origin/metar` | `1030 hPa` (`Q`) or `29.92 inHg` (`A`) |
 
 Notes:
 - `dummy.xml` has an empty `general/*` block (initial altitude, CI, wind, ISA, flight number). This is the natural test for "absent".
@@ -222,7 +224,7 @@ The four static cards in `detail.html:26-43` become one **Flight data panel**:
 
 - A DEP/ARR toggle (two buttons, at least 44 px tall) and a two-column grid of fields. In this version there is **no source tab bar**; it appears automatically once a second source exists (render it only when `len(available_sources) > 1`).
 - The fields are defined in code (`catalogue.PANEL_FIELDS = {"dep": [...], "arr": [...]}`), not in content:
-  - DEP: `ofp.orig`, `ofp.orig_rwy`, **Temp** (keep `temperature_info()` and the `data-temp-value` / `data-temp-source` hooks exactly as they are; the poll updates them), `ofp.to_flaps`, `ofp.v1`/`vr`/`v2` (one cell), `ofp.orig_trans_alt`, `ofp.crz_alt`
+  - DEP: `ofp.orig`, `ofp.orig_rwy`, `ofp.orig_elev`, `ofp.orig_qnh`, **Temp** (keep `temperature_info()` and the `data-temp-value` / `data-temp-source` hooks exactly as they are; the poll updates them), `ofp.orig_wind`, `ofp.to_flaps`, `ofp.v1`/`vr`/`v2` (one cell), `ofp.orig_trans_alt`, `ofp.crz_alt`
   - ARR: `ofp.dest`, `ofp.dest_rwy`, `ofp.dest_elev`, `ofp.dest_trans_lvl`, `ofp.altn`, `ofp.finres_altn`
 - A missing value shows as `—`. The field stays in place, so the grid does not jump.
 - **Default DEP or ARR:** ARR once the flight phase (`flight_phase.describe(...)`, the same value the poll sends) is at cruise or later, otherwise DEP. The pilot's toggle is not persisted in this version. If the phase names are not clearly ordered in `flight_phase.py`, default to DEP and note it in the PR.
