@@ -12,6 +12,7 @@ from .flight_session import get_active_flight_session
 from .models import Attribute, CheckItem, FlightItemState, FlightSession, FlightSessionAttribute, IdleDataref, Procedure, SOP
 from .phase import DONE_STATUSES, PhaseContext, active_attribute_ids, phase_state
 from .rules import collect_datarefs, collect_leaf_evaluations, evaluate_rule
+from .flightdata.panel import default_side
 from .temperature import SIM_FRESH_SECONDS, temperature_info
 
 # The poll cursor is a server timestamp echoed back to the client (see poll_view).
@@ -259,6 +260,9 @@ def poll_view(request):
         # Live values for the connection bar, formatted for the current phase
         # group. Empty without the sim, so the bar shows route and phase only.
         "live": live,
+        # Which side of the sidebar flight data panel to show (DEP before cruise,
+        # ARR from cruise), so an open page follows the flight.
+        "flight_panel": {"default": default_side(session)},
         "flight_phase": flight_phase.describe(
             flight_phase.PhaseState.from_dict(session.flight_phase_state)
         ),

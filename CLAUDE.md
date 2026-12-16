@@ -224,6 +224,8 @@ Detects which of 11 phases the aircraft is in (stand … on block). Display only
 The bar shows what the sim reports now, never plan values (those are in the profile and the sidebar panel). `live_values(group, phase_defs, live_defs, snapshot)` returns ready-made `{key, label, value}` items for the phase group: ground speed, heading and wind on the ground and runway, flight level (always `FLnnn` for now, not yet limited to above the transition level), IAS, Mach and wind (`097/48`) in the air. The poll returns them as `live` (empty without the sim) and `live-values.js` (`SimFlowLive.apply`, from both poll loops) draws them into the `[data-live-values]` containers: `.conn-meta` from 900px, a `.live-row` inside `.phase-row` below.
 - Ground speed, IAS and altitude reuse `SOP.phase_signals`. Heading, Mach and wind come from `SOP.live_signals` in the fixture (same entry format, no rules, fixed array indexes only), validated on import and in `SOP.clean`. They join the plugin's `watch` list on every tick, so no plugin change is needed to add one.
 
+**Sidebar side follows the phase:** `flightdata.panel.default_side` picks DEP before cruise and ARR from cruise. The page renders it as `data-default`, the poll repeats it as `flight_panel.default`, and `flight-data-panel.js` (`SimFlowPanel.apply`, from both poll loops) switches when the pick changes. A pilot's own tap stays until the pick changes again.
+
 ### Export (`checklist/export_view.py`)
 
 `ExportChecklistView` generates xChecklist-format `.txt` output from the DB — legacy feature, not part of the v2.0 redesign.

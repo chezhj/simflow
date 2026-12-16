@@ -832,6 +832,7 @@
             /* Temperature card and header: the sim's while connected, else the plan's. */
             SimFlowTemp.apply(data);
             SimFlowLive.apply(data);
+            SimFlowPanel.apply(data);
 
             /* Read the clock from the server's own timestamp: the cursor can't slip
                under browser clock skew and drop a state committed between polls,

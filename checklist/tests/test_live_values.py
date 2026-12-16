@@ -144,7 +144,7 @@ class TestSopAndImport(TestCase):
 POLL_URL = reverse("checklist:api_poll")
 
 
-class TestPoll(TestCase):
+class PollBase(TestCase):
     def setUp(self):
         self.sop = SOP.objects.order_by("pk").first() or SOPFactory()
         SOP.objects.filter(pk=self.sop.pk).update(phase_signals=PHASE_DEFS, live_signals=LIVE_DEFS)
@@ -164,6 +164,7 @@ class TestPoll(TestCase):
     def poll(self):
         return self.client.get(POLL_URL, {"since": 0}).json()
 
+class TestPoll(PollBase):
     def test_empty_without_the_sim(self):
         self.assertEqual(self.poll()["live"], [])
 
@@ -184,3 +185,14 @@ class TestPoll(TestCase):
     def test_empty_once_the_plugin_has_gone_quiet(self):
         self.seen(flight_phase.Phase.CRUISE, {ALT: 35000, IAS: 250}, age=3600)
         self.assertEqual(self.poll()["live"], [])
+
+
+class TestPollPanelDefault(PollBase):
+    def test_dep_before_cruise_and_arr_from_cruise(self):
+        self.seen(flight_phase.Phase.CLIMB, {})
+        self.assertEqual(self.poll()["flight_panel"], {"default": "dep"})
+        self.seen(flight_phase.Phase.CRUISE, {})
+        self.assertEqual(self.poll()["flight_panel"], {"default": "arr"})
+
+    def test_dep_before_the_sim_is_seen(self):
+        self.assertEqual(self.poll()["flight_panel"], {"default": "dep"})
