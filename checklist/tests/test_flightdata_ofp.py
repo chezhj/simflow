@@ -81,6 +81,8 @@ class TestCoolSituation(SimpleTestCase):
             "ofp.v1": "119",
             "ofp.vr": "119",
             "ofp.v2": "130",
+            "ofp.orig_wind": "000/0",
+            "ofp.orig_qnh": "1030 hPa",
             "ofp.orig_metar": "EKAH 021920Z AUTO 00000KT 9999 NCD 07/03 Q1030",
             "ofp.dest_metar": "EHAM 021925Z 08013KT CAVOK 14/03 Q1021 NOSIG",
         }
@@ -127,6 +129,37 @@ class TestDummy(SimpleTestCase):
         self.assertEqual(
             self.out["ofp.orig_metar"], "LOWI 201820Z AUTO VRB06KT 9999 NCD 14/M04 Q1023 NOSIG"
         )
+
+
+def _with_metar(metar):
+    from xml.etree.ElementTree import fromstring
+
+    return ofp.extract(fromstring(f"<OFP><origin><metar>{metar}</metar></origin></OFP>"))
+
+
+class TestDepartureWeather(SimpleTestCase):
+    def test_variable_wind_and_hpa(self):
+        out = ofp.extract(_root("dummy.xml"))
+        self.assertEqual((out["ofp.orig_wind"], out["ofp.orig_qnh"]), ("VRB/6", "1023 hPa"))
+
+    def test_gusts_are_kept(self):
+        self.assertEqual(_with_metar("EGLL 1 09708G25KT 9999 Q1005")["ofp.orig_wind"], "097/8G25")
+
+    def test_inhg_altimeter(self):
+        self.assertEqual(_with_metar("KJFK 1 27010KT 10SM A2992")["ofp.orig_qnh"], "29.92 inHg")
+
+    def test_a_group_inside_another_word_is_not_a_pressure(self):
+        self.assertNotIn("ofp.orig_qnh", _with_metar("XXXX 1 09010KT 9999 RMK QFE1013X"))
+
+    def test_metres_per_second_wind_is_left_out(self):
+        out = _with_metar("UUEE 1 09005MPS 9999 Q1010")
+        self.assertNotIn("ofp.orig_wind", out)
+        self.assertEqual(out["ofp.orig_qnh"], "1010 hPa")
+
+    def test_no_metar_no_tokens(self):
+        out = _with_metar("")
+        self.assertNotIn("ofp.orig_wind", out)
+        self.assertNotIn("ofp.orig_qnh", out)
 
 
 class TestCatalogueInvariants(SimpleTestCase):

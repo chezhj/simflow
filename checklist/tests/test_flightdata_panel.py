@@ -56,6 +56,16 @@ class TestPanelContext(TestCase):
         self.assertEqual(dep["Temp"], "12°C")
         self.assertEqual(self._cells(panel, "arr")["Dest"], "EGLL")
 
+    def test_departure_leads_with_the_weather_for_setup(self):
+        panel = flight_panel(
+            self._session({"ofp.orig_elev": "13 ft", "ofp.orig_qnh": "1030 hPa", "ofp.orig_wind": "097/8"}),
+            _temp("12°C", "sim"),
+        )
+        dep = self._cells(panel, "dep")
+        self.assertEqual((dep["Elevation"], dep["QNH"], dep["Wind"]), ("13 ft", "1030 hPa", "097/8"))
+        self.assertNotIn("Final res", dep)
+        self.assertIn("Final res", self._cells(panel, "arr"))
+
     def test_missing_values_show_dash_and_keep_place(self):
         panel = flight_panel(self._session(), _temp())
         for side in panel["sides"]:

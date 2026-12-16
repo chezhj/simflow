@@ -13,6 +13,12 @@ MINUS = "−"  # U+2212, used for negative numbers on display
 
 _WHITESPACE = re.compile(r"\s+")
 
+# METAR groups. Wind: dddff, dddffGgg or VRBff, then KT. Pressure: Q1013 (hPa) or
+# A2992 (inHg, hundredths). Anything else (MPS winds, a missing group) gives no token.
+_METAR_WIND = re.compile(r"(?:^| )(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT(?: |$)")
+_METAR_QNH = re.compile(r"(?:^| )Q(\d{4})(?: |$)")
+_METAR_ALTIMETER = re.compile(r"(?:^| )A(\d{4})(?: |$)")
+
 
 def _text(root: Element, path: str) -> str | None:
     """Stripped text at ``path``, or None when absent or empty."""
@@ -121,6 +127,36 @@ def _general(root: Element, out: dict) -> None:
             out[f"ofp.{key}"] = _WHITESPACE.sub(" ", metar)
 
 
+def _metar_wind(metar: str) -> str | None:
+    """``097/48``, ``097/48G60`` or ``VRB/5`` from a METAR's wind group."""
+    match = _METAR_WIND.search(metar)
+    if match is None:
+        return None
+    direction, speed, gust = match.groups()
+    text = f"{direction}/{int(speed)}"
+    return f"{text}G{int(gust)}" if gust else text
+
+
+def _metar_qnh(metar: str) -> str | None:
+    """``1030 hPa`` or ``29.92 inHg`` from a METAR's pressure group."""
+    match = _METAR_QNH.search(metar)
+    if match:
+        return f"{int(match.group(1))} hPa"
+    match = _METAR_ALTIMETER.search(metar)
+    if match:
+        return f"{int(match.group(1)) / 100:.2f} inHg"
+    return None
+
+
+def _weather(root: Element, out: dict) -> None:
+    """Wind and pressure at the departure airport, read from its METAR."""
+    metar = _text(root, "origin/metar")
+    if metar:
+        metar = _WHITESPACE.sub(" ", metar)
+        _put(out, "ofp.orig_wind", _metar_wind(metar))
+        _put(out, "ofp.orig_qnh", _metar_qnh(metar))
+
+
 def _weights(root: Element, out: dict) -> None:
     unit, zfw_unit = _mass_units(root)
 
@@ -172,7 +208,7 @@ def _takeoff(root: Element, out: dict) -> None:
 def extract(root: Element) -> dict[str, str]:
     """All OFP token values the plan carries, as display strings."""
     out: dict[str, str] = {}
-    for part in (_general, _weights, _takeoff):
+    for part in (_general, _weather, _weights, _takeoff):
         try:
             part(root, out)
         except (ValueError, TypeError, ArithmeticError):  # one bad group, keep the rest
