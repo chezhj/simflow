@@ -1,3 +1,17 @@
+## v2.17.0 (2026-12-17)
+
+### Feat
+
+- **flightdata**: show departure qnh and wind in the sidebar (#109)
+- **panel**: switch sidebar flight data side with the flight phase (#108)
+- **header**: show live sim values in the connection bar (#107)
+- **session**: share one flight per account, end idle ones (#103)
+
+### Fix
+
+- **content**: make before-takeoff transponder item mandatory (#110)
+- **plugin**: don't skip optionals when a hidden item auto-checks (#106)
+
 ## v2.16.0 (2026-12-13)
 
 ### Feat
