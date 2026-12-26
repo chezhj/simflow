@@ -320,3 +320,29 @@ class TestTypeMismatch(unittest.TestCase):
         rule = {"dataref": "laminar/B738/nd/fix_dist_00_00", "op": "neq", "value": ""}
         self.assertTrue(evaluate_rule(rule, {"laminar/B738/nd/fix_dist_00_00": "10.0"}))
         self.assertFalse(evaluate_rule(rule, {"laminar/B738/nd/fix_dist_00_00": ""}))
+
+
+class TestRefScale(unittest.TestCase):
+    """ref_scale converts the referenced value before comparing (inHg -> hPa)."""
+
+    RULE = {
+        "dataref": "standby_hpa",
+        "op": "abs_diff_lte",
+        "ref": "captain_inhg",
+        "ref_scale": 33.8639,
+        "tolerance": 2,
+    }
+
+    def test_within_tolerance(self):
+        state = {"standby_hpa": 1015.0, "captain_inhg": 29.97}  # 1014.9 hPa
+        self.assertTrue(evaluate_rule(self.RULE, state))
+
+    def test_outside_tolerance(self):
+        state = {"standby_hpa": 1015.0, "captain_inhg": 29.80}  # 1009.2 hPa
+        self.assertFalse(evaluate_rule(self.RULE, state))
+
+    def test_leaf_label_shows_scale(self):
+        state = {"standby_hpa": 1015.0, "captain_inhg": 29.97}
+        leaf = collect_leaf_evaluations(self.RULE, state)[0]
+        self.assertIn("x33.8639", leaf["required"])
+        self.assertTrue(leaf["pass"])

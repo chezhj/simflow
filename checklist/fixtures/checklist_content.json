@@ -5,9 +5,9 @@
     "fields": {
       "name": "Boeing 737-800",
       "icao_code": "B738",
-      "content_version": "1.10.1",
-      "release_notes": "- The TA/RA item in Engine Start is now optional; the transponder item in Before Takeoff no longer is.\n- The connection bar now shows live values from the sim: ground speed, heading and wind on the ground, flight level, IAS, Mach and wind in the air.\n- Check items now show flight plan values (SimBrief OFP) as chips next to the SOP text: cruise and landing altitude, runway and heading, callsign, route fields, ZFW, reserves, cost index, wind, ISA deviation, transition altitude and level, takeoff flaps, V-speeds, SEL temperature, fuel and payload. Without a plan the chips are simply absent.\n- Takeoff Flaps (CDU preflight) now says \"As calculated\" instead of \"As calculated (5)\"; the flap setting comes from the plan chip, so without a plan the usual setting is no longer hinted.",
-      "updated_at": "2026-12-13T08:26:30.280210Z",
+      "content_version": "1.11.0",
+      "release_notes": "- More check items now tick automatically: anti-ice and lights during icing, warning lights, zone temperature, pushback (BetterPushback), cruise-level MCP altitude, FMC approach data and the cabin temperature selectors, and the PFD and standby altimeter settings, and the standby power switch.\n- Flight Controls (Before Taxi) now shows above 0 C and is skipped in icing conditions; it ticks when the rudder, ailerons or elevator reach full deflection.\n- The TA/RA item in Engine Start is now optional; the transponder item in Before Takeoff no longer is.\n- The connection bar now shows live values from the sim: ground speed, heading and wind on the ground, flight level, IAS, Mach and wind in the air.\n- Check items now show flight plan values (SimBrief OFP) as chips next to the SOP text: cruise and landing altitude, runway and heading, callsign, route fields, ZFW, reserves, cost index, wind, ISA deviation, transition altitude and level, takeoff flaps, V-speeds, SEL temperature, fuel and payload. Without a plan the chips are simply absent.\n- Takeoff Flaps (CDU preflight) now says \"As calculated\" instead of \"As calculated (5)\"; the flap setting comes from the plan chip, so without a plan the usual setting is no longer hinted.",
+      "updated_at": "2026-12-26T13:09:12.721397Z",
       "phase_signals": {
         "ground_speed_kt": {
           "dataref": "sim/flightmodel/position/groundspeed",
@@ -825,7 +825,11 @@
       "action_label": "DONE",
       "dataref_expression": "",
       "role": "PM",
-      "auto_check_rule": null,
+      "auto_check_rule": {
+        "dataref": "bp/started",
+        "op": "eq",
+        "value": 1
+      },
       "attributes": [
         6
       ]
@@ -1675,7 +1679,25 @@
       "action_label": "CHECKED",
       "dataref_expression": "",
       "role": "FO",
-      "auto_check_rule": null,
+      "auto_check_rule": {
+        "all": [
+          {
+            "dataref": "laminar/B738/annunciator/zone_temp_fwd_cab",
+            "op": "eq",
+            "value": 0
+          },
+          {
+            "dataref": "laminar/B738/annunciator/zone_temp_cont_cab",
+            "op": "eq",
+            "value": 0
+          },
+          {
+            "dataref": "laminar/B738/annunciator/zone_temp_aft_cab",
+            "op": "eq",
+            "value": 0
+          }
+        ]
+      },
       "attributes": [
         3,
         4
@@ -1693,7 +1715,40 @@
       "action_label": "SET",
       "dataref_expression": "",
       "role": "FO",
-      "auto_check_rule": null,
+      "auto_check_rule": {
+        "any": [
+          {
+            "dataref": "laminar/B738/air/fwd_cab_temp/rheostat",
+            "op": "lt",
+            "value": 0.49
+          },
+          {
+            "dataref": "laminar/B738/air/fwd_cab_temp/rheostat",
+            "op": "gt",
+            "value": 0.51
+          },
+          {
+            "dataref": "laminar/B738/air/cont_cab_temp/rheostat",
+            "op": "lt",
+            "value": 0.49
+          },
+          {
+            "dataref": "laminar/B738/air/cont_cab_temp/rheostat",
+            "op": "gt",
+            "value": 0.51
+          },
+          {
+            "dataref": "laminar/B738/air/aft_cab_temp/rheostat",
+            "op": "lt",
+            "value": 0.49
+          },
+          {
+            "dataref": "laminar/B738/air/aft_cab_temp/rheostat",
+            "op": "gt",
+            "value": 0.51
+          }
+        ]
+      },
       "attributes": [
         4
       ]
@@ -2076,7 +2131,7 @@
       "procedure": 2,
       "step": 56,
       "setting": "set to RWY Heading",
-      "info": "{ofp.orig_rwy} · {ofp.orig_rwy_hdg}",
+      "info": "{ofp.orig_rwy} \u00b7 {ofp.orig_rwy_hdg}",
       "action_label": "SET",
       "dataref_expression": "",
       "role": "C",
@@ -2236,7 +2291,12 @@
       "action_label": "SET",
       "dataref_expression": "",
       "role": "BOTH",
-      "auto_check_rule": null,
+      "auto_check_rule": {
+        "dataref": "sim/cockpit/misc/barometer_setting",
+        "op": "abs_diff_lte",
+        "ref": "sim/weather/barometer_current_inhg",
+        "tolerance": 0.06
+      },
       "attributes": [
         4
       ]
@@ -2253,7 +2313,13 @@
       "action_label": "SET",
       "dataref_expression": "",
       "role": "C",
-      "auto_check_rule": null,
+      "auto_check_rule": {
+        "dataref": "laminar/B738/knobs/standby_alt_baro",
+        "op": "abs_diff_lte",
+        "ref": "sim/cockpit/misc/barometer_setting",
+        "ref_scale": 33.8639,
+        "tolerance": 2
+      },
       "attributes": [
         4
       ]
@@ -2270,7 +2336,11 @@
       "action_label": "DONE",
       "dataref_expression": "",
       "role": "PF",
-      "auto_check_rule": null,
+      "auto_check_rule": {
+        "dataref": "bp/connected",
+        "op": "eq",
+        "value": 1
+      },
       "attributes": [
         6
       ]
@@ -2748,7 +2818,11 @@
       "action_label": "SET",
       "dataref_expression": "",
       "role": "PF",
-      "auto_check_rule": null,
+      "auto_check_rule": {
+        "dataref": "laminar/B738/systems/lowerDU_page2",
+        "op": "eq",
+        "value": 1
+      },
       "attributes": [
         4
       ]
@@ -2765,12 +2839,58 @@
       "action_label": "CHECKED",
       "dataref_expression": "",
       "role": "BOTH",
-      "auto_check_rule": null,
+      "auto_check_rule": {
+        "any": [
+          {
+            "dataref": "laminar/B738/controls/rudder_deg",
+            "op": "gte",
+            "value": 28
+          },
+          {
+            "dataref": "laminar/B738/controls/rudder_deg",
+            "op": "lte",
+            "value": -28
+          },
+          {
+            "dataref": "sim/flightmodel/controls/lail1def",
+            "op": "gte",
+            "value": 14
+          },
+          {
+            "dataref": "sim/flightmodel/controls/lail1def",
+            "op": "lte",
+            "value": -19
+          },
+          {
+            "dataref": "laminar/B738/controls/elevator_deg[0]",
+            "op": "gte",
+            "value": 20
+          },
+          {
+            "dataref": "laminar/B738/controls/elevator_deg[0]",
+            "op": "lte",
+            "value": -18
+          }
+        ]
+      },
       "attributes": [
         4,
-        9,
-        10
-      ]
+        13
+      ],
+      "not_applicable_rule": {
+        "all": [
+          {
+            "dataref": "sim/weather/aircraft/precipitation_on_aircraft_ratio",
+            "op": "gt",
+            "value": 0.03
+          },
+          {
+            "dataref": "sim/cockpit2/temperature/outside_air_temp_degc",
+            "op": "lte",
+            "value": 10
+          }
+        ]
+      }
     }
   },
   {
@@ -2784,7 +2904,20 @@
       "action_label": "PRESSED",
       "dataref_expression": "",
       "role": "PF",
-      "auto_check_rule": null,
+      "auto_check_rule": {
+        "all": [
+          {
+            "dataref": "laminar/B738/systems/lowerDU_page",
+            "op": "eq",
+            "value": 0
+          },
+          {
+            "dataref": "laminar/B738/systems/lowerDU_page2",
+            "op": "eq",
+            "value": 0
+          }
+        ]
+      },
       "attributes": [
         4
       ]
@@ -3846,7 +3979,7 @@
       "procedure": 7,
       "step": 7,
       "setting": "Set req. Fuel and  set correct CG%",
-      "info": "{ofp.block_fuel} · {ofp.payload}",
+      "info": "{ofp.block_fuel} \u00b7 {ofp.payload}",
       "action_label": "SET",
       "dataref_expression": "",
       "role": "FO",
@@ -4291,7 +4424,11 @@
       "action_label": "",
       "dataref_expression": "",
       "role": "FO",
-      "auto_check_rule": null,
+      "auto_check_rule": {
+        "dataref": "sim/cockpit2/switches/generic_lights_switch[9]",
+        "op": "gt",
+        "value": 0
+      },
       "attributes": [
         4
       ]
@@ -4578,7 +4715,7 @@
       "procedure": 9,
       "step": 7,
       "setting": "<station>, <callsign>, <stand>, request IFR clear to DEST, information <ATIS>",
-      "info": "{ofp.callsign} · {ofp.dest}",
+      "info": "{ofp.callsign} \u00b7 {ofp.dest}",
       "action_label": "READBACK",
       "dataref_expression": "",
       "role": "PM",
@@ -5012,7 +5149,12 @@
       "action_label": "",
       "dataref_expression": "",
       "role": "PF",
-      "auto_check_rule": null,
+      "auto_check_rule": {
+        "dataref": "laminar/B738/autopilot/mcp_alt_dial",
+        "op": "lt",
+        "ref": "laminar/B738/autopilot/fmc_cruise_alt",
+        "delta": -3000
+      },
       "attributes": [
         17
       ]
@@ -5029,7 +5171,13 @@
       "action_label": "",
       "dataref_expression": "",
       "role": "BOTH",
-      "auto_check_rule": null,
+      "auto_check_rule": {
+        "dataref": "laminar/B738/knobs/standby_alt_baro",
+        "op": "abs_diff_lte",
+        "ref": "laminar/B738/EFIS/baro_sel_in_hg_pilot",
+        "ref_scale": 33.8639,
+        "tolerance": 2
+      },
       "attributes": []
     }
   },
@@ -5064,7 +5212,11 @@
       "action_label": "",
       "dataref_expression": "",
       "role": "PM",
-      "auto_check_rule": null,
+      "auto_check_rule": {
+        "dataref": "laminar/B738/pfd/dh_pilot",
+        "op": "gte",
+        "value": 200
+      },
       "attributes": [
         4
       ]
@@ -5844,7 +5996,7 @@
       "procedure": 10,
       "step": 43,
       "setting": "LSK 1R,2R,3R to copy calculated",
-      "info": "{ofp.v1} · {ofp.vr} · {ofp.v2}",
+      "info": "{ofp.v1} \u00b7 {ofp.vr} \u00b7 {ofp.v2}",
       "action_label": "SET",
       "dataref_expression": "(laminar/B738/FMS/v1_set:>0)&&(laminar/B738/FMS/vr_set:>0)&&(laminar/B738/FMS/v2_set:>0)",
       "role": "C",
@@ -6106,7 +6258,20 @@
       "action_label": "",
       "dataref_expression": "",
       "role": "PF",
-      "auto_check_rule": null,
+      "auto_check_rule": {
+        "all": [
+          {
+            "dataref": "laminar/B738/FMS/approach_flaps",
+            "op": "gt",
+            "value": 0
+          },
+          {
+            "dataref": "laminar/B738/FMS/approach_speed",
+            "op": "gt",
+            "value": 0
+          }
+        ]
+      },
       "attributes": []
     }
   },
@@ -6665,7 +6830,20 @@
       "action_label": "SET",
       "dataref_expression": "",
       "role": "FO",
-      "auto_check_rule": null,
+      "auto_check_rule": {
+        "all": [
+          {
+            "dataref": "laminar/B738/ice/eng1_heat_pos",
+            "op": "eq",
+            "value": 1
+          },
+          {
+            "dataref": "laminar/B738/ice/eng2_heat_pos",
+            "op": "eq",
+            "value": 1
+          }
+        ]
+      },
       "attributes": [
         7
       ]
@@ -6682,7 +6860,11 @@
       "action_label": "CHECKED",
       "dataref_expression": "",
       "role": "FO",
-      "auto_check_rule": null,
+      "auto_check_rule": {
+        "dataref": "laminar/B738/ice/wing_heat_pos",
+        "op": "eq",
+        "value": 0
+      },
       "attributes": [
         7
       ]
@@ -6833,7 +7015,70 @@
       "action_label": "DONE",
       "dataref_expression": "",
       "role": "FO",
-      "auto_check_rule": null,
+      "auto_check_rule": {
+        "all": [
+          {
+            "dataref": "laminar/B738/annunciator/six_pack_fuel",
+            "op": "eq",
+            "value": 0
+          },
+          {
+            "dataref": "laminar/B738/annunciator/six_pack_fire",
+            "op": "eq",
+            "value": 0
+          },
+          {
+            "dataref": "laminar/B738/annunciator/six_pack_apu",
+            "op": "eq",
+            "value": 0
+          },
+          {
+            "dataref": "laminar/B738/annunciator/six_pack_flt_cont",
+            "op": "eq",
+            "value": 0
+          },
+          {
+            "dataref": "laminar/B738/annunciator/six_pack_elec",
+            "op": "eq",
+            "value": 0
+          },
+          {
+            "dataref": "laminar/B738/annunciator/six_pack_irs",
+            "op": "eq",
+            "value": 0
+          },
+          {
+            "dataref": "laminar/B738/annunciator/six_pack_ice",
+            "op": "eq",
+            "value": 0
+          },
+          {
+            "dataref": "laminar/B738/annunciator/six_pack_doors",
+            "op": "eq",
+            "value": 0
+          },
+          {
+            "dataref": "laminar/B738/annunciator/six_pack_eng",
+            "op": "eq",
+            "value": 0
+          },
+          {
+            "dataref": "laminar/B738/annunciator/six_pack_hyd",
+            "op": "eq",
+            "value": 0
+          },
+          {
+            "dataref": "laminar/B738/annunciator/six_pack_air_cond",
+            "op": "eq",
+            "value": 0
+          },
+          {
+            "dataref": "laminar/B738/annunciator/six_pack_overhead",
+            "op": "eq",
+            "value": 0
+          }
+        ]
+      },
       "attributes": [
         12
       ]
@@ -8387,10 +8632,42 @@
       "action_label": "SET",
       "dataref_expression": "",
       "role": "PM",
-      "auto_check_rule": null,
+      "auto_check_rule": {
+        "any": [
+          {
+            "dataref": "laminar/B738/ice/wing_heat_pos",
+            "op": "eq",
+            "value": 1
+          },
+          {
+            "dataref": "laminar/B738/ice/eng1_heat_pos",
+            "op": "eq",
+            "value": 1
+          },
+          {
+            "dataref": "laminar/B738/ice/eng2_heat_pos",
+            "op": "eq",
+            "value": 1
+          }
+        ]
+      },
       "attributes": [
         7
-      ]
+      ],
+      "not_applicable_rule": {
+        "any": [
+          {
+            "dataref": "sim/weather/aircraft/precipitation_on_aircraft_ratio",
+            "op": "lte",
+            "value": 0.03
+          },
+          {
+            "dataref": "sim/cockpit2/temperature/outside_air_temp_degc",
+            "op": "gt",
+            "value": 10
+          }
+        ]
+      }
     }
   },
   {
@@ -9517,7 +9794,11 @@
       "action_label": "SET",
       "dataref_expression": "",
       "role": "PM",
-      "auto_check_rule": null,
+      "auto_check_rule": {
+        "dataref": "laminar/B738/electric/standby_bat_pos",
+        "op": "eq",
+        "value": 0
+      },
       "attributes": []
     }
   },

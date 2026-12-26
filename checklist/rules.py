@@ -176,6 +176,8 @@ def _resolve_ref(rule: dict, state: dict):
     - Plain "value" rules: returns rule["value"].
 
     ref_index: int — extract element N from an array-valued dataref.
+    ref_scale: number — the referenced value is multiplied by this first, to
+                   compare datarefs in different units (inHg x 33.8639 = hPa).
     delta: number  — added to the resolved value (ignored for abs_diff_lte).
     """
     if "ref" in rule:
@@ -189,7 +191,7 @@ def _resolve_ref(rule: dict, state: dict):
             except (IndexError, TypeError):
                 return None, True
         try:
-            return ref_val + rule.get("delta", 0), False
+            return ref_val * rule.get("ref_scale", 1) + rule.get("delta", 0), False
         except TypeError:
             return ref_val, False
     return rule.get("value"), False
@@ -252,8 +254,11 @@ def collect_leaf_evaluations(rule: dict, state: dict) -> list:
         ref_path = rule["ref"]
         idx      = rule.get("ref_index")
         delta    = rule.get("delta", 0)
+        scale    = rule.get("ref_scale")
         if idx is not None:
             label = f"{ref_path}[{idx}]"
+        elif scale:
+            label = f"{ref_path}x{scale}"
         elif delta:
             label = f"{ref_path}+{delta}"
         else:
@@ -298,6 +303,7 @@ def evaluate_rule(rule: dict, state: dict) -> bool:
       {"dataref", "op", "ref"}                         — compare against live dataref
       {"dataref", "op", "ref", "ref_index"}            — compare against array element
       {"dataref", "op", "ref", "ref_index", "delta"}   — …with offset
+      {"dataref", "op", "ref", "ref_scale"}            — …scaled first (unit conversion)
       {"dataref", "abs_diff_lte", "ref", "ref_index",
        "tolerance"}                                    — |a − b| ≤ tolerance
       {"fmc_line", "contains"/"not_contains", …}       — CDU screen-buffer check
