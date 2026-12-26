@@ -1,3 +1,9 @@
+## v2.18.0 (2026-12-26)
+
+### Feat
+
+- **content**: add auto-check rules to more items (#111)
+
 ## v2.17.0 (2026-12-17)
 
 ### Feat
