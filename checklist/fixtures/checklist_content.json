@@ -6,8 +6,8 @@
       "name": "Boeing 737-800",
       "icao_code": "B738",
       "content_version": "1.11.0",
-      "release_notes": "- More check items now tick automatically: anti-ice and lights during icing, warning lights, zone temperature, pushback (BetterPushback), cruise-level MCP altitude, FMC approach data and the cabin temperature selectors, and the PFD and standby altimeter settings.\n- Flight Controls (Before Taxi) now shows above 0 C and is skipped in icing conditions; it ticks when the rudder, ailerons or elevator reach full deflection.\n- The TA/RA item in Engine Start is now optional; the transponder item in Before Takeoff no longer is.\n- The connection bar now shows live values from the sim: ground speed, heading and wind on the ground, flight level, IAS, Mach and wind in the air.\n- Check items now show flight plan values (SimBrief OFP) as chips next to the SOP text: cruise and landing altitude, runway and heading, callsign, route fields, ZFW, reserves, cost index, wind, ISA deviation, transition altitude and level, takeoff flaps, V-speeds, SEL temperature, fuel and payload. Without a plan the chips are simply absent.\n- Takeoff Flaps (CDU preflight) now says \"As calculated\" instead of \"As calculated (5)\"; the flap setting comes from the plan chip, so without a plan the usual setting is no longer hinted.",
-      "updated_at": "2026-12-26T12:59:25.793598Z",
+      "release_notes": "- More check items now tick automatically: anti-ice and lights during icing, warning lights, zone temperature, pushback (BetterPushback), cruise-level MCP altitude, FMC approach data and the cabin temperature selectors, and the PFD and standby altimeter settings, and the standby power switch.\n- Flight Controls (Before Taxi) now shows above 0 C and is skipped in icing conditions; it ticks when the rudder, ailerons or elevator reach full deflection.\n- The TA/RA item in Engine Start is now optional; the transponder item in Before Takeoff no longer is.\n- The connection bar now shows live values from the sim: ground speed, heading and wind on the ground, flight level, IAS, Mach and wind in the air.\n- Check items now show flight plan values (SimBrief OFP) as chips next to the SOP text: cruise and landing altitude, runway and heading, callsign, route fields, ZFW, reserves, cost index, wind, ISA deviation, transition altitude and level, takeoff flaps, V-speeds, SEL temperature, fuel and payload. Without a plan the chips are simply absent.\n- Takeoff Flaps (CDU preflight) now says \"As calculated\" instead of \"As calculated (5)\"; the flap setting comes from the plan chip, so without a plan the usual setting is no longer hinted.",
+      "updated_at": "2026-12-26T13:08:50.553419Z",
       "phase_signals": {
         "ground_speed_kt": {
           "dataref": "sim/flightmodel/position/groundspeed",
@@ -5171,13 +5171,7 @@
       "action_label": "",
       "dataref_expression": "",
       "role": "BOTH",
-      "auto_check_rule": {
-        "dataref": "laminar/B738/knobs/standby_alt_baro",
-        "op": "abs_diff_lte",
-        "ref": "laminar/B738/EFIS/baro_sel_in_hg_pilot",
-        "ref_scale": 33.8639,
-        "tolerance": 2
-      },
+      "auto_check_rule": null,
       "attributes": []
     }
   },
@@ -9794,7 +9788,11 @@
       "action_label": "SET",
       "dataref_expression": "",
       "role": "PM",
-      "auto_check_rule": null,
+      "auto_check_rule": {
+        "dataref": "laminar/B738/electric/standby_bat_pos",
+        "op": "eq",
+        "value": 0
+      },
       "attributes": []
     }
   },
