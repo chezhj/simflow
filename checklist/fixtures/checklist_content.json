@@ -8585,7 +8585,11 @@
       "action_label": "ARM",
       "dataref_expression": "",
       "role": "PF",
-      "auto_check_rule": null,
+      "auto_check_rule": {
+        "dataref": "laminar/B738/autopilot/app_status",
+        "op": "eq",
+        "value": 1
+      },
       "attributes": [
         4
       ]
