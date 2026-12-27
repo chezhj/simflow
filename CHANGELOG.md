@@ -1,3 +1,9 @@
+## v2.19.0 (2026-12-27)
+
+### Feat
+
+- **procedures**: tune approach, landing and securing start (#113)
+
 ## v2.18.1 (2026-12-27)
 
 ### Fix
