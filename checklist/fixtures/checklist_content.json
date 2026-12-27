@@ -6,8 +6,8 @@
       "name": "Boeing 737-800",
       "icao_code": "B738",
       "content_version": "1.11.1",
-      "release_notes": "- Select Transition (ARR page) now also ticks by itself when the arrival has no transition (NONE on FMC line 2 or 3).",
-      "updated_at": "2026-12-27T12:03:18.433266Z",
+      "release_notes": "- Select Transition (ARR page) now ticks by itself when the arrival has no transition or one is selected, on FMC line 2 or 3.",
+      "updated_at": "2026-12-27T20:18:38.800762Z",
       "phase_signals": {
         "ground_speed_kt": {
           "dataref": "sim/flightmodel/position/groundspeed",
@@ -5103,12 +5103,16 @@
           {
             "any": [
               {
-                "fmc_line": "laminar/B738/fmc1/Line03_L",
+                "fmc_line": "laminar/B738/fmc1/Line02_L",
                 "contains": "<SEL>"
               },
               {
                 "fmc_line": "laminar/B738/fmc1/Line02_L",
                 "contains": "NONE"
+              },
+              {
+                "fmc_line": "laminar/B738/fmc1/Line03_L",
+                "contains": "<SEL>"
               },
               {
                 "fmc_line": "laminar/B738/fmc1/Line03_L",
