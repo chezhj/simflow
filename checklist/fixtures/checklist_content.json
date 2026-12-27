@@ -5,9 +5,9 @@
     "fields": {
       "name": "Boeing 737-800",
       "icao_code": "B738",
-      "content_version": "1.11.0",
-      "release_notes": "- More check items now tick automatically: anti-ice and lights during icing, warning lights, zone temperature, pushback (BetterPushback), cruise-level MCP altitude, FMC approach data and the cabin temperature selectors, and the PFD and standby altimeter settings, and the standby power switch.\n- Flight Controls (Before Taxi) now shows above 0 C and is skipped in icing conditions; it ticks when the rudder, ailerons or elevator reach full deflection.\n- The TA/RA item in Engine Start is now optional; the transponder item in Before Takeoff no longer is.\n- The connection bar now shows live values from the sim: ground speed, heading and wind on the ground, flight level, IAS, Mach and wind in the air.\n- Check items now show flight plan values (SimBrief OFP) as chips next to the SOP text: cruise and landing altitude, runway and heading, callsign, route fields, ZFW, reserves, cost index, wind, ISA deviation, transition altitude and level, takeoff flaps, V-speeds, SEL temperature, fuel and payload. Without a plan the chips are simply absent.\n- Takeoff Flaps (CDU preflight) now says \"As calculated\" instead of \"As calculated (5)\"; the flap setting comes from the plan chip, so without a plan the usual setting is no longer hinted.",
-      "updated_at": "2026-12-26T13:09:12.721397Z",
+      "content_version": "1.11.1",
+      "release_notes": "- Select Transition (ARR page) now ticks by itself when the arrival has no transition (-NONE-): the FMC line it reads was wrong.",
+      "updated_at": "2026-12-27T12:01:28.120642Z",
       "phase_signals": {
         "ground_speed_kt": {
           "dataref": "sim/flightmodel/position/groundspeed",
@@ -5103,11 +5103,11 @@
           {
             "any": [
               {
-                "fmc_line": "laminar/B738/fmc1/Line03_L",
+                "fmc_line": "laminar/B738/fmc1/Line02_L",
                 "contains": "<SEL>"
               },
               {
-                "fmc_line": "laminar/B738/fmc1/Line03_L",
+                "fmc_line": "laminar/B738/fmc1/Line02_L",
                 "contains": "NONE"
               }
             ]
