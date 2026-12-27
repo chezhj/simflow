@@ -439,7 +439,7 @@ class TestApproachProcedureTrigger(SimpleTestCase):
 
     def _state(self, **over):
         state = {
-            self.DIST: 14.0,
+            self.DIST: 24.0,
             "sim/flightmodel/position/y_agl": 3000,
             "laminar/b738/fmodpack/flightphase_landed": 0,
         }
@@ -456,11 +456,11 @@ class TestApproachProcedureTrigger(SimpleTestCase):
                  if f["category"] == "normal" and f["step"] > procs["approach-procedure"]["step"]]
         self.assertEqual(min(later, key=lambda f: f["step"])["slug"], "landing-checklist")
 
-    def test_fires_inside_15_nm_while_airborne(self):
+    def test_fires_inside_25_nm_while_airborne(self):
         self.assertTrue(evaluate_rule(self._rule(), self._state()))
 
-    def test_waits_outside_15_nm(self):
-        self.assertFalse(evaluate_rule(self._rule(), self._state(**{self.DIST: 16.0})))
+    def test_waits_outside_25_nm(self):
+        self.assertFalse(evaluate_rule(self._rule(), self._state(**{self.DIST: 26.0})))
 
     def test_zero_distance_means_no_route_not_arrived(self):
         self.assertFalse(evaluate_rule(self._rule(), self._state(**{self.DIST: 0})))
