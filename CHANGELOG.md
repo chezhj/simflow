@@ -1,3 +1,9 @@
+## v2.18.1 (2026-12-27)
+
+### Fix
+
+- **fixture**: tick arrival transition when none on line 2 or 3 (#112)
+
 ## v2.18.0 (2026-12-26)
 
 ### Feat
