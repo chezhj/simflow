@@ -6,7 +6,7 @@
       "name": "Boeing 737-800",
       "icao_code": "B738",
       "content_version": "1.11.2",
-      "release_notes": "- The approach procedure now appears from 25 nm to the destination instead of 15 nm.\n- The securing procedure now opens automatically after the parking procedure.\n- More check items now tick automatically: anti-ice and lights during icing, warning lights, zone temperature, pushback (BetterPushback), cruise-level MCP altitude, FMC approach data and the cabin temperature selectors, and the PFD and standby altimeter settings, and the standby power switch.\n- Flight Controls (Before Taxi) now shows above 0 C and is skipped in icing conditions; it ticks when the rudder, ailerons or elevator reach full deflection.\n- The TA/RA item in Engine Start is now optional; the transponder item in Before Takeoff no longer is.\n- The connection bar now shows live values from the sim: ground speed, heading and wind on the ground, flight level, IAS, Mach and wind in the air.\n- Check items now show flight plan values (SimBrief OFP) as chips next to the SOP text: cruise and landing altitude, runway and heading, callsign, route fields, ZFW, reserves, cost index, wind, ISA deviation, transition altitude and level, takeoff flaps, V-speeds, SEL temperature, fuel and payload. Without a plan the chips are simply absent.\n- Takeoff Flaps (CDU preflight) now says \"As calculated\" instead of \"As calculated (5)\"; the flap setting comes from the plan chip, so without a plan the usual setting is no longer hinted.",
+      "release_notes": "- Flaps 15 moved from the approach procedure to the landing checklist, after Landing Gear.\n- The approach procedure now appears from 25 nm to the destination instead of 15 nm.\n- The securing procedure now opens automatically after the parking procedure.\n- More check items now tick automatically: anti-ice and lights during icing, warning lights, zone temperature, pushback (BetterPushback), cruise-level MCP altitude, FMC approach data and the cabin temperature selectors, and the PFD and standby altimeter settings, and the standby power switch.\n- Flight Controls (Before Taxi) now shows above 0 C and is skipped in icing conditions; it ticks when the rudder, ailerons or elevator reach full deflection.\n- The TA/RA item in Engine Start is now optional; the transponder item in Before Takeoff no longer is.\n- The connection bar now shows live values from the sim: ground speed, heading and wind on the ground, flight level, IAS, Mach and wind in the air.\n- Check items now show flight plan values (SimBrief OFP) as chips next to the SOP text: cruise and landing altitude, runway and heading, callsign, route fields, ZFW, reserves, cost index, wind, ISA deviation, transition altitude and level, takeoff flaps, V-speeds, SEL temperature, fuel and payload. Without a plan the chips are simply absent.\n- Takeoff Flaps (CDU preflight) now says \"As calculated\" instead of \"As calculated (5)\"; the flap setting comes from the plan chip, so without a plan the usual setting is no longer hinted.",
       "updated_at": "2026-12-26T13:09:12.721397Z",
       "phase_signals": {
         "ground_speed_kt": {
@@ -8579,8 +8579,8 @@
     "pk": 333,
     "fields": {
       "item": "Flaps",
-      "procedure": 19,
-      "step": 40,
+      "procedure": 20,
+      "step": 25,
       "setting": "15",
       "action_label": "SET",
       "dataref_expression": "sim/flightmodel2/controls/flap_handle_deploy_ratio:>=0.625",
