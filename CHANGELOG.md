@@ -1,3 +1,10 @@
+## v2.19.1 (2026-12-28)
+
+### Fix
+
+- **header**: label wind source, round temp band, space bar (#116)
+- **content**: add vatsim radar to atc prep, fix simtoolkitpro typo (#115)
+
 ## v2.19.0 (2026-12-27)
 
 ### Feat
