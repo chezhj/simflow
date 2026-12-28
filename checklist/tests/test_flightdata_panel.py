@@ -10,7 +10,7 @@ from django.urls import reverse
 from checklist import flight_phase
 from checklist.flightdata.catalogue import PANEL_FIELDS, TOKENS
 from checklist.flightdata.panel import default_side, flight_panel
-from checklist.models import FlightInfo, FlightSession, Procedure
+from checklist.models import Attribute, FlightInfo, FlightSession, Procedure
 from checklist.tests.testFactories import CheckItemFactory, SOPFactory
 
 OFP = {
@@ -62,7 +62,7 @@ class TestPanelContext(TestCase):
             _temp("12°C", "sim"),
         )
         dep = self._cells(panel, "dep")
-        self.assertEqual((dep["Elevation"], dep["QNH"], dep["Wind"]), ("13 ft", "1030 hPa", "097/8"))
+        self.assertEqual((dep["Elevation"], dep["QNH"], dep["Wind (METAR)"]), ("13 ft", "1030 hPa", "097/8"))
         self.assertNotIn("Final res", dep)
         self.assertIn("Final res", self._cells(panel, "arr"))
 
@@ -135,3 +135,14 @@ class TestPanelPages(TestCase):
             return len(ctx.captured_queries)
 
         self.assertEqual(count(True), count(False))
+
+
+class TestTemperatureBandFollowsDisplayedValue(TestCase):
+    """The band is judged on the whole degrees the screens show."""
+
+    def test_10_6_reads_11_and_gets_no_zero_to_ten_band(self):
+        from checklist.views import _derive_temp_attrib_ids
+
+        zero_to_ten = Attribute.objects.get_or_create(title="ZeroToTen")[0]
+        self.assertEqual(_derive_temp_attrib_ids(10.4), {zero_to_ten.id})
+        self.assertEqual(_derive_temp_attrib_ids(10.6), set())

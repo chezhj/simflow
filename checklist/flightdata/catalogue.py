@@ -87,7 +87,7 @@ PANEL_FIELDS: dict[str, tuple[PanelField, ...]] = {
         PanelField("Elevation", ("ofp.orig_elev",)),
         PanelField("QNH", ("ofp.orig_qnh",)),
         PanelField("Temp", kind=TEMP),
-        PanelField("Wind", ("ofp.orig_wind",)),
+        PanelField("Wind (METAR)", ("ofp.orig_wind",)),
         PanelField("Flaps", ("ofp.to_flaps",)),
         PanelField("Trans alt", ("ofp.orig_trans_alt",)),
         PanelField("V1 / VR / V2", ("ofp.v1", "ofp.vr", "ofp.v2"), wide=True),
