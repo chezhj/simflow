@@ -13,10 +13,15 @@ lives here. The server sends ready-made text; the browser only draws it.
 import dataclasses
 from typing import Optional
 
-from .flight_phase import AIRBORNE, GROUND, RUNWAY, _path_problem, _value, watched_datarefs
+from .flight_phase import AIRBORNE, GROUND, RUNWAY, Phase, _path_problem, _value, watched_datarefs
 
 # Signals only the bar uses; the rest come from phase_signals.
-LIVE_SIGNAL_NAMES = ("heading_deg", "mach", "wind_dir_deg", "wind_kt")
+LIVE_SIGNAL_NAMES = (
+    "heading_deg", "mach", "wind_dir_deg", "wind_kt",
+    # The cockpit wind indicator reads 0 on the ground, so on stand the wind
+    # comes from the weather at the aircraft instead.
+    "stand_wind_dir_deg", "stand_wind_kt",
+)
 
 # Below this the Mach number says little, so the bar keeps to IAS.
 MACH_SHOWN_FROM = 0.4
@@ -85,16 +90,23 @@ def _read(defs, name, snapshot):
         return None
 
 
-def read(phase_definitions, live_definitions, snapshot) -> Raw:
+def read(phase_definitions, live_definitions, snapshot, on_stand=False) -> Raw:
     snapshot = snapshot or {}
+    wind_dir = wind_kt = None
+    if on_stand:
+        wind_dir = _read(live_definitions, "stand_wind_dir_deg", snapshot)
+        wind_kt = _read(live_definitions, "stand_wind_kt", snapshot)
+    if wind_dir is None or wind_kt is None:
+        wind_dir = _read(live_definitions, "wind_dir_deg", snapshot)
+        wind_kt = _read(live_definitions, "wind_kt", snapshot)
     return Raw(
         gs=_read(phase_definitions, "ground_speed_kt", snapshot),
         hdg=_read(live_definitions, "heading_deg", snapshot),
         alt=_read(phase_definitions, "altitude_ft", snapshot),
         ias=_read(phase_definitions, "ias_kt", snapshot),
         mach=_read(live_definitions, "mach", snapshot),
-        wind_dir=_read(live_definitions, "wind_dir_deg", snapshot),
-        wind_kt=_read(live_definitions, "wind_kt", snapshot),
+        wind_dir=wind_dir,
+        wind_kt=wind_kt,
     )
 
 
@@ -121,13 +133,13 @@ def _items(raw: Raw, key: str):
     return None
 
 
-def live_values(group, phase_definitions, live_definitions, snapshot) -> list[dict]:
+def live_values(group, phase_definitions, live_definitions, snapshot, phase=None) -> list[dict]:
     """
     The header items for a phase group: ``[{"key", "label", "value"}]``. Empty when
     nothing is known, so the bar then shows only the route and the phase.
     """
     keys = ITEMS.get(group, GROUND_ITEMS)
-    raw = read(phase_definitions, live_definitions, snapshot)
+    raw = read(phase_definitions, live_definitions, snapshot, on_stand=phase == Phase.STAND)
     out = []
     for key in keys:
         item = _items(raw, key)
