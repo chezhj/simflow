@@ -230,7 +230,7 @@ def poll_view(request):
         ).first() or ({}, {})
         group = flight_phase.PHASE_INFO[phase].group if phase else None
         live = live_values.live_values(
-            group, signal_defs[0], signal_defs[1], last_state
+            group, signal_defs[0], signal_defs[1], last_state, phase
         )
 
     response = {

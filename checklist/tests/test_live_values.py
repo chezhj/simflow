@@ -67,8 +67,10 @@ class TestDefinitions(SimpleTestCase):
     def test_not_an_object(self):
         self.assertTrue(live_values.validate_live_definitions([]))
 
-    def test_the_watch_list_has_the_four_paths(self):
-        self.assertEqual(set(live_values.watched(LIVE_DEFS)), {HDG, MACH, WIND_DIR, WIND_KT})
+    def test_the_watch_list_has_the_six_paths(self):
+        self.assertEqual(set(live_values.watched(LIVE_DEFS)), {HDG, MACH, WIND_DIR, WIND_KT,
+                          "sim/weather/aircraft/wind_now_direction_degt",
+                          "sim/weather/aircraft/wind_now_speed_msc"})
 
 
 class TestFormatting(SimpleTestCase):
@@ -196,3 +198,32 @@ class TestPollPanelDefault(PollBase):
 
     def test_dep_before_the_sim_is_seen(self):
         self.assertEqual(self.poll()["flight_panel"], {"default": "dep"})
+
+
+class TestStandWind(SimpleTestCase):
+    """On stand the wind comes from the weather at the aircraft (m/s, true)."""
+
+    DIR = "sim/weather/aircraft/wind_now_direction_degt"
+    SPEED = "sim/weather/aircraft/wind_now_speed_msc"
+
+    def snap(self):
+        return {WIND_DIR: 0, WIND_KT: 0, self.DIR: 290, self.SPEED: 20 / flight_phase.MS_TO_KT}
+
+    def wind(self, phase, snap):
+        group = flight_phase.PHASE_INFO[phase].group
+        return by_key(live_values.live_values(group, PHASE_DEFS, LIVE_DEFS, snap, phase))["wind"]
+
+    def test_definitions_valid_and_watched(self):
+        self.assertEqual(live_values.validate_live_definitions(LIVE_DEFS), [])
+        self.assertTrue({self.DIR, self.SPEED} <= set(live_values.watched(LIVE_DEFS)))
+
+    def test_stand_uses_weather_wind(self):
+        self.assertEqual(self.wind(flight_phase.Phase.STAND, self.snap()), "290/20")
+
+    def test_other_phases_keep_the_cockpit_indicator(self):
+        self.assertEqual(self.wind(flight_phase.Phase.TAXI_OUT, self.snap()), "000/0")
+
+    def test_stand_falls_back_when_weather_wind_is_missing(self):
+        snap = {k: v for k, v in self.snap().items() if k != self.SPEED}
+        snap[WIND_DIR], snap[WIND_KT] = 97, 8
+        self.assertEqual(self.wind(flight_phase.Phase.STAND, snap), "097/8")
