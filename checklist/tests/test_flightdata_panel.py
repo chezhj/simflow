@@ -143,6 +143,6 @@ class TestTemperatureBandFollowsDisplayedValue(TestCase):
     def test_10_6_reads_11_and_gets_no_zero_to_ten_band(self):
         from checklist.views import _derive_temp_attrib_ids
 
-        zero_to_ten = Attribute.objects.get_or_create(title="ZeroToTen")[0]
+        zero_to_ten = Attribute.objects.create(title="ZeroToTen", order=1)
         self.assertEqual(_derive_temp_attrib_ids(10.4), {zero_to_ten.id})
         self.assertEqual(_derive_temp_attrib_ids(10.6), set())
