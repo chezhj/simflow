@@ -72,6 +72,9 @@ def _derive_temp_attrib_ids(temp: float) -> set[int]:
             title__in={title for _, title in _OFP_TEMP_RULES}
         )
     }
+    # Judge the value the pilot sees: the screens show whole degrees, so 10.6 reads
+    # "11°C" and must not switch on the 0-10 band.
+    temp = round(temp)
     for condition, title in _OFP_TEMP_RULES:
         if condition(temp):
             return {attr_by_title[title]} if title in attr_by_title else set()

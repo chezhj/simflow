@@ -117,7 +117,7 @@ def _items(raw: Raw, key: str):
     if key == "mach" and raw.mach is not None and raw.mach >= MACH_SHOWN_FROM:
         return "Mach", f"{raw.mach:.2f}".lstrip("0")
     if key == "wind" and raw.wind_dir is not None and raw.wind_kt is not None:
-        return "Wind", f"{round(raw.wind_dir) % 360:03d}/{_int(raw.wind_kt)}"
+        return "Wind sim", f"{round(raw.wind_dir) % 360:03d}/{_int(raw.wind_kt)}"
     return None
 
 

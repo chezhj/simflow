@@ -1821,6 +1821,7 @@
 @media (min-width: 900px) {
   .conn-meta {
     display: flex;
+    margin-right: 20px;   /* keeps the last value off the phase pill */
   }
 }
 
