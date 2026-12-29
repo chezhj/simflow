@@ -117,6 +117,23 @@ class TestFlightLoopStringDataref(_PluginTestBase):
 
         xp.getDatas.assert_called_once_with(fake_dref, 0, 64)
 
+    def test_text_list_entry_is_sent_counted_from_one(self):
+        """legs[3] of a text list is the 3rd entry: only that name is sent."""
+        xp = self.xp_stub
+        xp.findDataRef.return_value = object()
+        xp.getDataRefTypes.return_value = 32
+        xp.getDatas.return_value = "LEMG RW13 MG813 MG801\x00\x00"
+
+        plugin = self._make_plugin()
+        plugin._watch = ["laminar/B738/fms/legs[3]", "laminar/B738/fms/legs[9]"]
+        posted = {}
+        with patch.object(plugin, "_post_state", side_effect=lambda s, *a, **k: posted.update(s)):
+            plugin._flight_loop(1.0, 1.0, 1, None)
+            self._drain(plugin)
+
+        self.assertEqual(posted.get("laminar/B738/fms/legs[3]"), "MG813")
+        self.assertNotIn("laminar/B738/fms/legs[9]", posted)  # past the end: nothing sent
+
     def test_getDatas_offset_is_int_not_bytearray(self):
         """Regression: second argument to getDatas must be an int, never a bytearray."""
         xp = self.xp_stub

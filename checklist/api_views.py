@@ -7,7 +7,7 @@ from django.conf import settings
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET, require_POST
 
-from . import flight_phase, live_values
+from . import flight_phase, live_values, waypoint
 from .flight_session import get_active_flight_session
 from .models import Attribute, CheckItem, FlightItemState, FlightSession, FlightSessionAttribute, IdleDataref, Procedure, SOP
 from .phase import DONE_STATUSES, PhaseContext, active_attribute_ids, phase_state
@@ -223,6 +223,7 @@ def poll_view(request):
         plugin_status = plugin_status_for_version(session.plugin_version)
 
     live = []
+    wp = None
     phase = flight_phase.PhaseState.from_dict(session.flight_phase_state).phase
     if sim_connected:
         signal_defs = SOP.objects.order_by("pk").values_list(
@@ -232,6 +233,7 @@ def poll_view(request):
         live = live_values.live_values(
             group, signal_defs[0], signal_defs[1], last_state, phase
         )
+        wp = waypoint.waypoint_info(session, signal_defs[1], last_state)
 
     response = {
         "checked_items": checked_items,
@@ -260,6 +262,8 @@ def poll_view(request):
         # Live values for the connection bar, formatted for the current phase
         # group. Empty without the sim, so the bar shows route and phase only.
         "live": live,
+        # Next FMC waypoint and its planned fuel, for the chips on the check item.
+        "waypoint": wp,
         # Which side of the sidebar flight data panel to show (DEP before cruise,
         # ARR from cruise), so an open page follows the flight.
         "flight_panel": {"default": default_side(session)},

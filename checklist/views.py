@@ -20,7 +20,8 @@ from . import flight_phase
 from .flight_session import forget_flight_session, get_active_flight_session
 from .flightdata.render import render_info
 from .flightdata.panel import flight_panel
-from .flightdata.resolve import values_for
+from .flightdata.catalogue import TOKENS
+from .flightdata.resolve import Value, values_for
 from .models import (
     Attribute,
     FlightInfo,
@@ -963,6 +964,9 @@ def procedure_detail(request, slug=None, pk=None):
     # so no extra query). Display only; items without info or without a plan
     # get no segments and render exactly as before.
     flight_values = values_for(flight_session)
+    # Live tokens start as "—"; the poll fills them (see live-values.js).
+    for key in ("sim.wp_name", "sim.wp_fuel"):
+        flight_values[key] = Value(text="—", source="sim", label=TOKENS[key].label)
 
     check_items = []
     for item in shown_items:

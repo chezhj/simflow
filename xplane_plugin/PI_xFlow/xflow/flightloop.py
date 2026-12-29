@@ -19,8 +19,25 @@ import re
 from . import config
 from .xpapi import xp
 
-# "path[3]" — element 3 of an array dataref, or bit 3 of a scalar int.
+# "path[3]" — element 3 of an array dataref, or bit 3 of a scalar int, or the
+# 3rd entry of a text dataref that holds a list (see _text_list_entry).
 ARRAY_RE = re.compile(r"^(.+)\[(\d+)\]$")
+
+# A text dataref that holds a list (the FMC legs, "LEMG RW13 MG813 ...") is read
+# whole and only the wanted entry is sent. Entries are separated by whitespace or
+# NUL; "[N]" counts from TEXT_LIST_BASE, as the FMC does for vnav_idx. Both were
+# read off the sim, so they are the two places to change if the layout differs.
+TEXT_LIST_BASE = 1
+TEXT_LIST_BYTES = 2048
+
+
+def _text_list_entry(text: str, number: int) -> str | None:
+    """Entry ``number`` (counted from TEXT_LIST_BASE) of a text list, or None."""
+    entries = text.replace("\x00", " ").split()
+    position = number - TEXT_LIST_BASE
+    if 0 <= position < len(entries):
+        return entries[position]
+    return None
 
 
 class FlightLoopMixin:
@@ -40,6 +57,8 @@ class FlightLoopMixin:
         # rather than every tick. Cleared whenever the watch list or session
         # changes, so a reloaded aircraft reports afresh.
         self._missing_drefs: set[str] = set()
+        # Text-list datarefs whose raw text was logged once (to see the layout).
+        self._logged_text_lists: set[str] = set()
 
         # Last sent values — used to detect changes before POSTing
         self._last_values: dict[str, float | str] = {}
@@ -123,7 +142,15 @@ class FlightLoopMixin:
                     continue
                 dref, dtype = entry
 
-                if dtype & 16:
+                if dtype & 32:
+                    raw = xp.getDatas(dref, 0, TEXT_LIST_BYTES)
+                    if base not in self._logged_text_lists:
+                        self._logged_text_lists.add(base)
+                        self._log("INFO", f"{base} text starts: {raw[:200]!r}")
+                    val = _text_list_entry(raw, idx)
+                    if val is None:
+                        continue
+                elif dtype & 16:
                     ibuf = [0] * (idx + 1)
                     n_read = xp.getDatavi(dref, ibuf, 0, idx + 1)
                     if idx >= n_read:

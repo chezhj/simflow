@@ -130,6 +130,9 @@ class SimBrief:
         # Token values for check-item chips. Must never break the fields above.
         try:
             self.ofp = ofp_provider.extract(root)
+            route = ofp_provider.navlog(root)  # not a token: for the waypoint display
+            if route:
+                self.ofp["navlog"] = route
         except Exception:  # pylint: disable=broad-exception-caught
             logger.exception("OFP token extraction failed")
             self.ofp = {}

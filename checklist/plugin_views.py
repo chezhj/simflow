@@ -710,7 +710,7 @@ def plugin_state(request):
     watch.extend(flight_phase.watched_datarefs(phase_definitions, datarefs))
 
     # Always stream the connection bar's live values (heading, Mach, wind).
-    watch.extend(live_values.watched(_live_definitions()))
+    watch.extend(live_values.watched(_live_definitions(), datarefs))
 
     # Always stream show_rule datarefs so conditional procedures can unlock
     # at any point during flight, not only when the current gate is clear.

@@ -21,7 +21,12 @@ LIVE_SIGNAL_NAMES = (
     # The cockpit wind indicator reads 0 on the ground, so on stand the wind
     # comes from the weather at the aircraft instead.
     "stand_wind_dir_deg", "stand_wind_kt",
+    # Name of the next FMC waypoint (a text, not shown in the bar): see waypoint.py.
+    "wp_name",
 )
+
+# Signals whose path may be "array[index/dataref]", read as text.
+DYNAMIC_SIGNALS = ("wp_name",)
 
 # Below this the Mach number says little, so the bar keeps to IAS.
 MACH_SHOWN_FROM = 0.4
@@ -65,7 +70,11 @@ def validate_live_definitions(definitions) -> list[str]:
             problem = _path_problem(path)
             if problem:
                 errors.append(f"{name}: {path!r} {problem}")
-            elif "[" in path and not path.rstrip("]").rsplit("[", 1)[1].isdigit():
+            elif (
+                name not in DYNAMIC_SIGNALS
+                and "[" in path
+                and not path.rstrip("]").rsplit("[", 1)[1].isdigit()
+            ):
                 errors.append(f"{name}: {path!r} may only use a fixed [index]")
         if "datarefs" in defn and (not paths or defn.get("combine") not in ("max", "min")):
             errors.append(f"{name}: datarefs needs a non-empty list and combine of max or min")
@@ -75,9 +84,12 @@ def validate_live_definitions(definitions) -> list[str]:
     return errors
 
 
-def watched(live_definitions) -> list[str]:
-    """Dataref paths the live signals read, for the plugin's watch list."""
-    return watched_datarefs(live_definitions or {})
+def watched(live_definitions, snapshot=None) -> list[str]:
+    """
+    Dataref paths the live signals read, for the plugin's watch list. With the
+    latest ``snapshot``, an "array[index]" signal also asks for its current entry.
+    """
+    return watched_datarefs(live_definitions or {}, snapshot)
 
 
 def _read(defs, name, snapshot):
