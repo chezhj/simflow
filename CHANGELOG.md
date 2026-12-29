@@ -1,3 +1,9 @@
+## v2.19.2 (2026-12-29)
+
+### Fix
+
+- **header**: read wind from weather datarefs on stand (#118)
+
 ## v2.19.1 (2026-12-28)
 
 ### Fix
