@@ -28,14 +28,16 @@ def waypoint_name(live_definitions, snapshot) -> Optional[str]:
 def planned_fuel(ofp, name) -> Optional[str]:
     """
     Planned fuel remaining at waypoint ``name`` as text ("3625 kg"), or None when
-    the plan has no such waypoint. A name that occurs twice gives the first one.
+    the plan has no such waypoint or has it more than once (an out-and-back over
+    the same VOR): which pass the aircraft is on is not known here, and the wrong
+    pass would show a fuel deficit that is not there.
     """
     try:
         navlog = json.loads(ofp["navlog"])
         unit = navlog["unit"]
-        for ident, fuel in navlog["fix"]:
-            if ident == name:
-                return f"{int(fuel)} {unit}"
+        found = [fuel for ident, fuel in navlog["fix"] if ident == name]
+        if len(found) == 1:
+            return f"{int(found[0])} {unit}"
     except (KeyError, TypeError, ValueError):
         pass
     return None

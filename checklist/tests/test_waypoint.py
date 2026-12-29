@@ -51,8 +51,8 @@ class LookupTest(SimpleTestCase):
     def test_fuel_with_unit(self):
         self.assertEqual(waypoint.planned_fuel(self.OFP, "BBB"), "4000 kg")
 
-    def test_repeated_name_gives_first(self):
-        self.assertEqual(waypoint.planned_fuel(self.OFP, "AAA"), "5000 kg")
+    def test_repeated_name_gives_no_fuel(self):
+        self.assertIsNone(waypoint.planned_fuel(self.OFP, "AAA"))
 
     def test_unknown_name_or_bad_data(self):
         self.assertIsNone(waypoint.planned_fuel(self.OFP, "ZZZ"))

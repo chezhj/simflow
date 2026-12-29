@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from checklist.models import (
@@ -371,3 +371,13 @@ class TestPluginCheckNextWarnItems(TestCase):
 
         self.assertNotIn(hidden.pk, self._checked_ids())
         self.assertIn(visible.pk, self._checked_ids())
+
+
+class TestTextListGate(SimpleTestCase):
+    def test_only_a_new_enough_plugin_reads_text_lists(self):
+        from checklist.plugin_views import plugin_reads_text_lists
+
+        self.assertFalse(plugin_reads_text_lists(""))
+        self.assertFalse(plugin_reads_text_lists("2.0.1"))
+        self.assertTrue(plugin_reads_text_lists("2.1.0"))
+        self.assertTrue(plugin_reads_text_lists("2.2.3"))
