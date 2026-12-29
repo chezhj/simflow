@@ -101,6 +101,9 @@ LEVEL_VS_FPM = 300.0  # |V/S| below this is level
 LEVEL_ALT_TOLERANCE_FT = 100.0
 STEP_CLIMB_FPM = 500.0
 DESCENT_FPM = -300.0
+# From Climb, a descent only counts once the aircraft is this far clear of the
+# level it was climbing to (see _descending_from_climb).
+DESCENT_CLEARANCE_FT = 1000.0
 APPROACH_NM = 10.0  # the fallback when no approach leg tells us earlier
 FLARE_RADIO_ALT_FT = 50.0
 # A radio altimeter can read 0 (or garbage) outside its range. y_agl is always
@@ -192,6 +195,33 @@ def _at_cruise_level(s: Signals) -> bool:
     if s.cruise_alt_ft is not None and s.cruise_alt_ft > 0:
         return s.altitude_ft >= s.cruise_alt_ft - LEVEL_ALT_TOLERANCE_FT
     return True
+
+
+def _descending_from_climb(s: Signals) -> bool:
+    """
+    A real descent while still in Climb, as opposed to the dip after an altitude
+    capture at the top of the climb. V/S alone cannot tell them apart, so it must
+    also be clear of the level the aircraft was climbing to: more than
+    ``DESCENT_CLEARANCE_FT`` below the planned cruise level, or the pilot has
+    already dialled a level that far below. With neither known (a short hop
+    with nothing programmed) V/S has to do on its own.
+    """
+    if not _lt(s.vs_fpm, DESCENT_FPM):
+        return False
+    cruise = s.cruise_alt_ft if _gt(s.cruise_alt_ft, 0) else None
+    mcp = s.mcp_alt_ft if _gt(s.mcp_alt_ft, 0) else None
+    if cruise is None and mcp is None:
+        return True
+    if s.altitude_ft is None:
+        return False
+    if cruise is not None and s.altitude_ft < cruise - DESCENT_CLEARANCE_FT:
+        return True
+    return mcp is not None and mcp < s.altitude_ft - DESCENT_CLEARANCE_FT
+
+
+def _back_at_cruise_level(s: Signals) -> bool:
+    """Level at the *planned* cruise level again (needs one: an arrival level-off is not cruise)."""
+    return _gt(s.cruise_alt_ft, 0) and _at_cruise_level(s)
 
 
 def _n(v, unit="", nd=1):
@@ -371,9 +401,25 @@ TRANSITIONS: tuple[Transition, ...] = (
         "climb_to_descent",
         _src(Phase.CLIMB),
         Phase.DESCENT,
-        lambda s: _lt(s.vs_fpm, DESCENT_FPM),
+        _descending_from_climb,
         20,
         lambda s: f"V/S {_n(s.vs_fpm, 'fpm', 0)} < {_n(DESCENT_FPM, 'fpm', 0)} before reaching cruise",
+        "",
+        forward=False,
+    ),
+    Transition(
+        # Recovery: a Descent entered by mistake (or an early step-down) must not
+        # stick until Approach. Only with a planned cruise level, and only while no
+        # approach has started: Descent leaves for Approach in the same table.
+        "level_at_cruise_again",
+        _src(Phase.DESCENT),
+        Phase.CRUISE,
+        _back_at_cruise_level,
+        60,
+        lambda s: (
+            f"level (V/S {_n(s.vs_fpm, 'fpm', 0)}) at {_n(s.altitude_ft, 'ft', 0)}, "
+            f"cruise level {_n(s.cruise_alt_ft, 'ft', 0)}"
+        ),
         "",
         forward=False,
     ),

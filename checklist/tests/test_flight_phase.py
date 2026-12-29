@@ -283,6 +283,63 @@ def test_turbulence_blip_does_not_start_a_descent():
     assert state.phase is Phase.CRUISE
 
 
+def test_dip_after_altitude_capture_does_not_start_a_descent():
+    """Overshoot at the top of the climb sinks back for longer than the 20 s hold."""
+    state, changes, _ = run(
+        DEPARTED + [(40, dict(vs_fpm=-600, altitude_ft=36200, agl_ft=35200,
+                              mcp_alt_ft=36000, cruise_alt_ft=36000))]
+    )
+    assert state.phase is Phase.CLIMB
+    assert Phase.DESCENT not in phases(changes)
+
+
+def test_climb_to_descent_needs_clearance_below_the_cruise_level():
+    state, _, _ = run(
+        DEPARTED + [(40, dict(vs_fpm=-1500, altitude_ft=34000, agl_ft=33000,
+                              mcp_alt_ft=34000, cruise_alt_ft=36000))]
+    )
+    assert state.phase is Phase.DESCENT
+
+
+def test_climb_to_descent_when_a_lower_level_is_dialled():
+    state, _, _ = run(
+        DEPARTED + [(40, dict(vs_fpm=-800, altitude_ft=36000, agl_ft=35000,
+                              mcp_alt_ft=30000, cruise_alt_ft=36000))]
+    )
+    assert state.phase is Phase.DESCENT
+
+
+def test_a_wrong_descent_goes_back_to_cruise_when_level_at_the_cruise_level():
+    state, changes, _ = run(
+        DEPARTED
+        + [(40, dict(vs_fpm=-1500, altitude_ft=9000, agl_ft=8000, mcp_alt_ft=36000,
+                     cruise_alt_ft=36000)),
+           (70, AT_CRUISE)]
+    )
+    assert phases(changes)[-2:] == [Phase.DESCENT, Phase.CRUISE]
+    assert changes[-1].rule == "level_at_cruise_again"
+    assert state.phase is Phase.CRUISE
+
+
+def test_level_off_during_the_arrival_is_not_cruise():
+    state, _, _ = run(
+        DEPARTED
+        + [(70, AT_CRUISE),
+           (30, dict(vs_fpm=-1500, altitude_ft=30000, agl_ft=29000)),
+           (120, dict(vs_fpm=0, altitude_ft=24000, agl_ft=23000, mcp_alt_ft=24000))]
+    )
+    assert state.phase is Phase.DESCENT
+
+
+def test_no_return_to_cruise_without_a_planned_cruise_level():
+    state, _, _ = run(
+        DEPARTED
+        + [(30, dict(vs_fpm=-1500, altitude_ft=9000, agl_ft=8000)),
+           (120, dict(vs_fpm=0, altitude_ft=9000, mcp_alt_ft=9000, cruise_alt_ft=0))]
+    )
+    assert state.phase is Phase.DESCENT
+
+
 # ── Go-around ─────────────────────────────────────────────────────────────────
 
 ON_APPROACH = DEPARTED + [
