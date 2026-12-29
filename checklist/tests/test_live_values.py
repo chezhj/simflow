@@ -67,10 +67,14 @@ class TestDefinitions(SimpleTestCase):
     def test_not_an_object(self):
         self.assertTrue(live_values.validate_live_definitions([]))
 
-    def test_the_watch_list_has_the_six_paths(self):
+    def test_the_watch_list_has_the_paths(self):
         self.assertEqual(set(live_values.watched(LIVE_DEFS)), {HDG, MACH, WIND_DIR, WIND_KT,
                           "sim/weather/aircraft/wind_now_direction_degt",
-                          "sim/weather/aircraft/wind_now_speed_msc"})
+                          "sim/weather/aircraft/wind_now_speed_msc",
+                          "laminar/B738/fms/vnav_idx"})
+        # With a snapshot the waypoint name's index dataref and entry join in.
+        snap = {"laminar/B738/fms/vnav_idx": 3}
+        self.assertIn("laminar/B738/fms/legs[3]", live_values.watched(LIVE_DEFS, snap))
 
 
 class TestFormatting(SimpleTestCase):

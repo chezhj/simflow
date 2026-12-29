@@ -182,6 +182,24 @@ class TestPluginTickRunsTheMachine(_Base):
         ):
             self.assertIn(path, watch)
 
+    def test_waypoint_entry_is_only_asked_of_a_plugin_that_can_read_it(self):
+        SOP.objects.filter(pk=self.sop.pk).update(live_signals={
+            "wp_name": {"dataref": "laminar/B738/fms/legs[laminar/B738/fms/vnav_idx]"},
+        })
+        entry = "laminar/B738/fms/legs[3]"
+
+        def post(version):
+            return self.client.post(
+                STATE_URL,
+                data=json.dumps({"session_id": self.session.pk, "datarefs": snapshot(idx=3)}),
+                content_type="application/json",
+                HTTP_AUTHORIZATION=f"Bearer {self.key}",
+                HTTP_X_PLUGIN_VERSION=version,
+            ).json()["watch"]
+
+        self.assertNotIn(entry, post("2.0.1"))
+        self.assertIn(entry, post("2.1.0"))
+
     def test_the_watch_list_has_no_duplicates(self):
         watch = self.tick(0).json()["watch"]
         self.assertEqual(len(watch), len(set(watch)))

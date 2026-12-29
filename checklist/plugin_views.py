@@ -59,6 +59,18 @@ def _parse_version(version_str: str) -> tuple[int, ...]:
         return (0, 0, 0)
 
 
+# First plugin release that reads "path[N]" on a text dataref (the FMC legs list).
+# An older plugin has no branch for it and would log "unhandled XPLM type 32" every
+# tick, so the server asks for such an entry only from this version on. Must match
+# the version tagged for the release that carries the plugin change.
+TEXT_LIST_MIN_PLUGIN_VERSION = (2, 1, 0)
+
+
+def plugin_reads_text_lists(version_str: str) -> bool:
+    """Whether this plugin version can read an entry of a text-list dataref."""
+    return _parse_version(version_str) >= TEXT_LIST_MIN_PLUGIN_VERSION
+
+
 def plugin_status_for_version(raw: str) -> str:
     """
     Classify a plugin version as 'ok', 'warn' or 'blocked', semantically.
@@ -710,7 +722,14 @@ def plugin_state(request):
     watch.extend(flight_phase.watched_datarefs(phase_definitions, datarefs))
 
     # Always stream the connection bar's live values (heading, Mach, wind).
-    watch.extend(live_values.watched(_live_definitions()))
+    # The waypoint entry of the FMC legs is only asked for from a plugin that can read it.
+    plugin_version = request.headers.get("X-Plugin-Version", "")
+    watch.extend(
+        live_values.watched(
+            _live_definitions(),
+            datarefs if plugin_reads_text_lists(plugin_version) else None,
+        )
+    )
 
     # Always stream show_rule datarefs so conditional procedures can unlock
     # at any point during flight, not only when the current gate is clear.

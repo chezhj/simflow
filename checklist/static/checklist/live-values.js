@@ -53,9 +53,42 @@
         return frag;
     }
 
+    /**
+     * The chip texts for the next waypoint: {'sim.wp_name': text, 'sim.wp_fuel': text}.
+     * Without a waypoint (no sim, no name) both read "—"; without a planned fuel
+     * only the fuel does. null leaves the page as rendered (no `waypoint` key).
+     */
+    function waypointView(wp) {
+        if (wp === undefined) return null;
+        var name = wp && typeof wp.name === 'string' && wp.name ? wp.name : '';
+        var fuel = name && typeof wp.fuel === 'string' && wp.fuel ? wp.fuel : '';
+        return { 'sim.wp_name': name || '\u2014', 'sim.wp_fuel': fuel || '\u2014' };
+    }
+
+    // A chip is <span class="info-chip"><span class="info-chip-label">LBL</span>text</span>
+    function applyWaypoint(data, doc) {
+        var texts = waypointView(data && data.waypoint);
+        if (!texts) return;
+        Object.keys(texts).forEach(function (token) {
+            var chips = doc.querySelectorAll('[data-token="' + token + '"]');
+            for (var i = 0; i < chips.length; i++) {
+                var chip = chips[i];
+                var label = chip.querySelector('.info-chip-label');
+                var lastNode = chip.lastChild;
+                if (!lastNode || lastNode.nodeType !== 3) {
+                    lastNode = doc.createTextNode('');
+                    chip.appendChild(lastNode);
+                }
+                lastNode.nodeValue = texts[token];
+                chip.title = 'SIM: ' + (label ? label.textContent : '') + ' ' + texts[token];
+            }
+        });
+    }
+
     function apply(data, doc) {
         doc = doc || (typeof document !== 'undefined' ? document : null);
         if (!doc) return;
+        applyWaypoint(data, doc);
         var items = view(data && data.live);
         if (!items) return;
         var sig = signature(items);
@@ -70,5 +103,5 @@
         }
     }
 
-    return { view: view, apply: apply };
+    return { view: view, waypointView: waypointView, apply: apply };
 }));

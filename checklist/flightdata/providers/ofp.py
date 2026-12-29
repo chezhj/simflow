@@ -6,6 +6,7 @@ missing, empty or malformed is left out, never stored as ``""`` or ``None``.
 A bad value costs only its own token and never raises.
 """
 
+import json
 import re
 from xml.etree.ElementTree import Element
 
@@ -203,6 +204,28 @@ def _takeoff(root: Element, out: dict) -> None:
         speed = _int(_text(runway, path))
         if speed is not None and speed > 0:
             out[f"ofp.{key}"] = str(speed)
+
+
+def navlog(root: Element) -> str | None:
+    """
+    The route as JSON ``{"unit": "kg", "fix": [[ident, planned fuel remaining], ...]}``,
+    or None without one. Not a token, so ``extract`` does not return it; the
+    caller stores it beside the tokens under the key ``navlog``, and the waypoint
+    display (``checklist.waypoint``) looks a waypoint up in it by ident. TOC and
+    TOD are left out, the FMC has no leg by those names.
+    """
+    unit, _ = _mass_units(root)
+    fixes = []
+    for fix in root.findall("navlog/fix"):
+        ident = _text(fix, "ident")
+        if ident is None or (_text(fix, "type") or "") == "ltlg":
+            continue
+        fuel = _int(_text(fix, "fuel_plan_onboard"))
+        if fuel is not None and fuel >= 0:
+            fixes.append([ident, fuel])
+    if not fixes:
+        return None
+    return json.dumps({"unit": unit, "fix": fixes}, separators=(",", ":"))
 
 
 def extract(root: Element) -> dict[str, str]:

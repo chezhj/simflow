@@ -61,3 +61,13 @@ test('apply does nothing without a live list', () => {
     Live.apply({}, doc);
     assert.equal(doc.boxes[0].children.length, 0);
 });
+
+test('waypoint chips: name and fuel, or dashes', () => {
+    assert.equal(Live.waypointView(undefined), null);
+    assert.deepEqual(Live.waypointView({ name: 'PIZCU', fuel: '4000 kg' }),
+        { 'sim.wp_name': 'PIZCU', 'sim.wp_fuel': '4000 kg' });
+    assert.deepEqual(Live.waypointView({ name: 'MG555', fuel: '' }),
+        { 'sim.wp_name': 'MG555', 'sim.wp_fuel': '\u2014' });
+    assert.deepEqual(Live.waypointView(null),
+        { 'sim.wp_name': '\u2014', 'sim.wp_fuel': '\u2014' });
+});

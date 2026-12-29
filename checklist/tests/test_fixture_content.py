@@ -536,7 +536,7 @@ class TestXChecklistExportStaysTokenFree(SimpleTestCase):
 
 INFO_PKS = {
     45, 46, 53, 136, 165, 166, 170, 171, 172, 174, 177, 188, 189,
-    206, 207, 208, 209, 210, 211, 212, 220, 225, 226,
+    206, 207, 208, 209, 210, 211, 212, 220, 225, 226, 277,
 }  # fmt: skip
 _BRACES = re.compile(r"\{([^{}]*)\}")
 

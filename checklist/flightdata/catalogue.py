@@ -59,8 +59,15 @@ _OFP_TOKENS = (
     _ofp("dest_metar", "METAR"),
 )
 
-TOKENS: dict[str, Token] = {token.key: token for token in _OFP_TOKENS}
-SOURCES = ("ofp",)  # later: "sim", "atis"
+# Live tokens: filled from the sim by the poll (``checklist.waypoint``), never
+# stored. The page renders them as "—" and the poll replaces the text.
+_SIM_TOKENS = (
+    Token(key="sim.wp_name", source="sim", label="WPT"),
+    Token(key="sim.wp_fuel", source="sim", label="REM"),
+)
+
+TOKENS: dict[str, Token] = {token.key: token for token in _OFP_TOKENS + _SIM_TOKENS}
+SOURCES = ("ofp", "sim")  # later: "atis"
 
 
 # ── Sidebar flight data panel (spec §4.6) ─────────────────────────────────────
