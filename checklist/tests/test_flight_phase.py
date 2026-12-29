@@ -321,6 +321,20 @@ def test_a_wrong_descent_goes_back_to_cruise_when_level_at_the_cruise_level():
     assert state.phase is Phase.CRUISE
 
 
+def test_wrong_cruise_level_descent_recovers_once_the_level_is_corrected():
+    """FL280 entered as cruise by mistake: the FMC starts down, then FL380 is set."""
+    state, changes, _ = run(
+        DEPARTED
+        + [(40, dict(vs_fpm=-1500, altitude_ft=35000, agl_ft=34000, mcp_alt_ft=28000,
+                     cruise_alt_ft=28000)),
+           (60, dict(vs_fpm=2000, altitude_ft=36000, agl_ft=35000, mcp_alt_ft=38000,
+                     cruise_alt_ft=38000)),
+           (70, dict(vs_fpm=0, altitude_ft=38000, agl_ft=37000))]
+    )
+    assert phases(changes)[-2:] == [Phase.DESCENT, Phase.CRUISE]
+    assert state.phase is Phase.CRUISE
+
+
 def test_level_off_during_the_arrival_is_not_cruise():
     state, _, _ = run(
         DEPARTED
