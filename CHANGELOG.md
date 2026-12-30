@@ -1,3 +1,14 @@
+## v2.21.0 (2026-12-30)
+
+### Feat
+
+- **report**: report a wrong or missing procedure popup (#127)
+
+### Fix
+
+- **content**: show precruise procedure only while climbing (#128)
+- **attributes**: follow the plan for center tank pump items (#123)
+
 ## v2.20.0 (2026-12-30)
 
 ### Feat
