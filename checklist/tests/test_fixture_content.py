@@ -425,6 +425,29 @@ class TestProcedureCategories(SimpleTestCase):
             self.assertEqual(procs[slug]["category"], "normal", slug)
 
 
+class TestPrecruiseProcedureTrigger(SimpleTestCase):
+    """Precruise is a climb procedure: a level-off in the descent must not open it."""
+
+    def _fires(self, vs_fpm):
+        rule = next(
+            o["fields"]["show_rule"] for o in CONTENT
+            if o["model"] == "checklist.procedure"
+            and o["fields"]["slug"] == "precruise-procedure"
+        )
+        return evaluate_rule(rule, {
+            "sim/cockpit2/gauges/indicators/altitude_ft_pilot": 10000,
+            "sim/flightmodel/position/vh_ind_fpm": vs_fpm,
+            "laminar/B738/switch/land_lights_left_pos": 1,
+        })
+
+    def test_fires_in_the_climb(self):
+        self.assertTrue(self._fires(1500))
+
+    def test_stays_quiet_when_level_or_descending(self):
+        self.assertFalse(self._fires(0))
+        self.assertFalse(self._fires(-800))
+
+
 class TestApproachProcedureTrigger(SimpleTestCase):
     """Approach opens on FMC route distance, so an arc counts down like any leg."""
 
