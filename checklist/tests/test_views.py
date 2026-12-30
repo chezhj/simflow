@@ -1332,7 +1332,7 @@ class TestCenterTanksFollowThePlan(TestCase):
 
     def active(self, block_fuel):
         return self.center.id in _resolve_active_ids(
-            selected_attr_ids=[], ofp_attr_ids=set(), block_fuel_kg=block_fuel
+            selected_attr_ids=[], ofp_attr_ids=set(), block_fuel=block_fuel
         )
 
     def test_without_a_plan_it_is_on(self):
