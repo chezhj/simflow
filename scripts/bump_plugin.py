@@ -2,6 +2,13 @@
 """
 Bump the xFlow plugin version — two-phase workflow.
 
+Release notes are collected as plugin PRs merge: each PR adds its line under
+`## [Unreleased]` in xplane_plugin/CHANGELOG.md (checked by the plugin-changelog
+workflow). The bump turns that section into the new version's section.
+
+The Plugin Release workflow (.github/workflows/plugin-bump.yml) does all of this
+from GitHub, using --no-git. The two phases below are the manual fallback.
+
 Phase 1 — prepare (run first):
     python scripts/bump_plugin.py 1.1.0
 
@@ -9,7 +16,8 @@ Phase 1 — prepare (run first):
      CURRENT_PLUGIN_VERSION in checklist/plugin_version.py
   2. Regenerates the SkunkCrafts depot files in xplane_plugin/PI_xFlow/
      (scripts/make_plugin_depot.py)
-  3. Prepends a stub section to xplane_plugin/CHANGELOG.md
+  3. Turns the [Unreleased] section of xplane_plugin/CHANGELOG.md into the new
+     version's section (a stub to fill in when [Unreleased] is empty)
   4. Commits: "chore(plugin): bump version to X.Y.Z"
   5. Tags: plugin-vX.Y.Z
 
@@ -25,6 +33,12 @@ Phase 2 — commit & push (run after editing the CHANGELOG):
 
 The tag push runs .github/workflows/plugin-release.yml, which builds the zip and
 moves the `plugin-release` branch (what the SkunkCrafts Updater reads) to the tag.
+
+Workflow mode:
+    python scripts/bump_plugin.py 1.1.0 --no-git
+
+  Does step 1-3 only: no commit, no tag, and it refuses an empty [Unreleased]
+  section (there would be nothing to tell users).
 
 Run from the repo root.
 """
@@ -92,19 +106,64 @@ def _set_marker_version(new_ver: str) -> None:
     VERSION_MARKER.write_text(new_text, encoding="utf-8")
 
 
-def _prepend_changelog(new_ver: str) -> None:
-    today = __import__("datetime").date.today().isoformat()
-    header = f"\n## [{new_ver}] — {today}\n\n### Changed\n- (fill in release notes)\n"
-    text = PLUGIN_CHANGELOG.read_text(encoding="utf-8")
-    # Insert after the first H1 line
+UNRELEASED_HEADING = "## [Unreleased]"
+
+
+def _unreleased_body(text: str) -> str:
+    """The text under `## [Unreleased]`, up to the next `## ` heading."""
+    lines = text.splitlines()
+    try:
+        start = lines.index(UNRELEASED_HEADING) + 1
+    except ValueError:
+        return ""
+    body = []
+    for line in lines[start:]:
+        if line.startswith("## "):
+            break
+        body.append(line)
+    return "\n".join(body).strip()
+
+
+def _stamp_changelog(text: str, new_ver: str, today: str) -> str:
+    """Return the changelog with [Unreleased] renamed to the new version.
+
+    A fresh, empty [Unreleased] heading stays on top for the next PRs. Without an
+    [Unreleased] section, or with an empty one, a stub is inserted instead.
+    """
+    body = _unreleased_body(text)
+    version_heading = f"## [{new_ver}] — {today}"
     lines = text.splitlines(keepends=True)
+    if body:
+        i = next(i for i, line in enumerate(lines) if line.rstrip() == UNRELEASED_HEADING)
+        lines[i] = f"{UNRELEASED_HEADING}\n\n{version_heading}\n"
+        return "".join(lines)
+
+    stub = f"\n{version_heading}\n\n### Changed\n- (fill in release notes)\n"
     insert_at = next(
         (i + 1 for i, line in enumerate(lines) if line.startswith("# ")),
         0,
     )
-    lines.insert(insert_at, header)
-    PLUGIN_CHANGELOG.write_text("".join(lines), encoding="utf-8")
-    print(f"  → Remember to fill in the release notes in {PLUGIN_CHANGELOG.relative_to(REPO_ROOT)}")
+    # Keep an [Unreleased] heading, if there is one, above the stub.
+    for i, line in enumerate(lines):
+        if line.rstrip() == UNRELEASED_HEADING:
+            insert_at = i + 1
+            break
+    lines.insert(insert_at, stub)
+    return "".join(lines)
+
+
+def _prepend_changelog(new_ver: str, require_notes: bool = False) -> None:
+    text = PLUGIN_CHANGELOG.read_text(encoding="utf-8")
+    has_notes = bool(_unreleased_body(text))
+    if require_notes and not has_notes:
+        sys.exit(
+            f"ERROR: the [Unreleased] section of {PLUGIN_CHANGELOG.relative_to(REPO_ROOT)} "
+            "is empty. Add the release notes (one line per change) and run again."
+        )
+    today = __import__("datetime").date.today().isoformat()
+    PLUGIN_CHANGELOG.write_text(_stamp_changelog(text, new_ver, today), encoding="utf-8")
+    if not has_notes:
+        print(f"  → Remember to fill in the release notes in {PLUGIN_CHANGELOG.relative_to(REPO_ROOT)}")
 
 
 def _push_phase() -> None:
@@ -137,21 +196,28 @@ def main() -> None:
         _push_phase()
         return
 
-    if len(sys.argv) != 2:
+    args = [a for a in sys.argv[1:] if a != "--no-git"]
+    no_git = len(args) != len(sys.argv) - 1
+    if len(args) != 1:
         sys.exit(
-            f"Usage: python {Path(__file__).name} <new-version>  (e.g. 1.1.0)\n"
+            f"Usage: python {Path(__file__).name} <new-version> [--no-git]  (e.g. 1.1.0)\n"
             f"       python {Path(__file__).name} --push          (after editing CHANGELOG)"
         )
 
-    new_ver = sys.argv[1].lstrip("v")
+    new_ver = args[0].lstrip("v")
     old_ver = _current_version()
 
     print(f"Bumping plugin version: {old_ver} → {new_ver}")
 
+    # First, so an empty [Unreleased] section stops --no-git before anything is written.
+    _prepend_changelog(new_ver, require_notes=no_git)
     _set_version(new_ver)
     _set_marker_version(new_ver)
     depot_files = _regenerate_depot()
-    _prepend_changelog(new_ver)
+
+    if no_git:
+        print("\nFiles updated; nothing committed or tagged (--no-git).")
+        return
 
     print("Staging files …")
     _run(["git", "add",
@@ -167,7 +233,7 @@ def main() -> None:
     print(f"Tagging {tag} …")
     _run(["git", "tag", tag])
 
-    print(f"\nPhase 1 done. Edit the release notes in xplane_plugin/CHANGELOG.md,")
+    print(f"\nPhase 1 done. Check the release notes in xplane_plugin/CHANGELOG.md,")
     print(f"then run:  python {Path(__file__).name} --push")
 
 

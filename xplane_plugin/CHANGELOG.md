@@ -1,5 +1,10 @@
 # xFlow Plugin Changelog
 
+Every PR that changes the plugin adds a line under `## [Unreleased]`. The Plugin
+Release workflow turns that section into the next version (see docs/RELEASE.md §2).
+
+## [Unreleased]
+
 ## [2.1.0] — 2026-12-30
 
 ### Changed
