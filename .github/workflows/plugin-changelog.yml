@@ -1,11 +1,12 @@
 name: Plugin changelog
 
 # Plugin release notes are collected as PRs merge: a PR that changes the plugin adds a
-# line under "## [Unreleased]" in xplane_plugin/CHANGELOG.md. The Plugin Release workflow
-# (plugin-bump.yml) turns that section into the next version.
+# small file to xplane_plugin/changes/ (one per PR: no conflicts, and a PR open during a
+# release cannot land its line in a released section). The Plugin Release workflow
+# (plugin-bump.yml) collects the files into the next version.
 #
 # Job `plugin-changelog` goes red when a PR changes xplane_plugin/PI_xFlow/ without such
-# a line. Like the other checks it is not enforced: nothing requires it, so the merge
+# a file. Like the other checks it is not enforced: nothing requires it, so the merge
 # button stays usable (see CLAUDE.md, "The checks"). It also labels the PR `plugin`, so
 # the merged PRs that touched the plugin can be filtered on GitHub.
 

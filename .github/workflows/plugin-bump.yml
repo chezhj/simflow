@@ -3,12 +3,12 @@ name: Plugin Release
 # Started by hand: Actions > "Plugin Release" > "Run workflow" (on master).
 #   test    -> the CI workflow (ci.yaml)
 #   bump    -> scripts/bump_plugin.py --no-git: version.txt, checklist/plugin_version.py,
-#              the updater lists, and [Unreleased] in xplane_plugin/CHANGELOG.md becomes
-#              the new version's section. Commit, tag, push.
+#              the updater lists, and the note files in xplane_plugin/changes/ are collected
+#              into a new section of xplane_plugin/CHANGELOG.md (and deleted). Commit, tag, push.
 #   release -> plugin-release.yml for that tag: zip, GitHub Release, plugin-release branch
 #
-# Release notes are collected as plugin PRs merge (each adds a line under [Unreleased],
-# see plugin-changelog.yml). This workflow only chooses the version and ships.
+# Release notes are collected as plugin PRs merge (each adds a file to
+# xplane_plugin/changes/, see plugin-changelog.yml). This workflow only chooses the version and ships.
 # `dry_run` does everything except the push, and shows what would ship in the summary.
 #
 # The manual flow (scripts/bump_plugin.py, then --push) still works; see docs/RELEASE.md §2.
@@ -60,8 +60,12 @@ jobs:
           echo "::error::Run this workflow on master (it was started on ${GITHUB_REF_NAME})."
           exit 1
 
+      # ref: master, not the commit this run was dispatched on: when this run waited in
+      # the concurrency group for another release, master has moved on since, and a push
+      # from the old commit would be rejected.
       - uses: actions/checkout@v7
         with:
+          ref: master
           fetch-depth: 0
 
       - uses: actions/setup-python@v7
@@ -116,7 +120,7 @@ jobs:
             echo ""
             awk -v h="## [${VERSION}]" 'index($0, h) == 1 { on = 1; next } on && /^## / { exit } on { print }' xplane_plugin/CHANGELOG.md
             echo ""
-            echo "Remember: the web app needs its own Release run for the server to know plugin ${VERSION}."
+            echo "Then run the web Release with increment PATCH: the bump commit is chore(plugin), so on auto it may find nothing to release and the server would not learn plugin ${VERSION}."
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Commit, tag and push
@@ -130,8 +134,8 @@ jobs:
           git add -u xplane_plugin checklist/plugin_version.py
           git commit -m "chore(plugin): bump version to ${VERSION}"
           git tag "plugin-v${VERSION}"
-          git push origin HEAD:master
-          git push origin "plugin-v${VERSION}"
+          # Atomic: either master and the tag both move, or neither does.
+          git push --atomic origin HEAD:master "refs/tags/plugin-v${VERSION}"
           echo "tag=plugin-v${VERSION}" >> "$GITHUB_OUTPUT"
 
   release:

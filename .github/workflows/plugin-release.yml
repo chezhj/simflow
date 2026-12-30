@@ -73,7 +73,7 @@ jobs:
           VERSION="${{ steps.version.outputs.version }}"
 
           # The section of xplane_plugin/CHANGELOG.md for this version, without its
-          # heading: it is what the Plugin Release workflow stamped from [Unreleased].
+          # heading: it is what the Plugin Release workflow collected from xplane_plugin/changes/.
           NOTES=$(awk -v h="## [${VERSION}]" '
             index($0, h) == 1 { on = 1; next }
             on && /^## / { exit }
