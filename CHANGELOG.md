@@ -1,3 +1,14 @@
+## v2.20.0 (2026-12-30)
+
+### Feat
+
+- **waypoint**: show next waypoint and planned fuel remaining (#121)
+
+### Fix
+
+- **plugin**: sort depot lists the same on every platform (#122)
+- **flight-phase**: recover cruise phase; fix two content rules (#120)
+
 ## v2.19.2 (2026-12-29)
 
 ### Fix
