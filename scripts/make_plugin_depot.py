@@ -59,11 +59,17 @@ def published_files() -> list[Path]:
         cwd=REPO, check=True, capture_output=True, text=True,
     ).stdout
     files = [REPO / p for p in out.split("\0") if p]
+    # Sorted by the posix text of the path, not by Path: on Windows Path compares
+    # case-insensitively, which put config.ini.example before PI_xFlow.py there and
+    # made the lists differ between a Windows run and CI.
     return sorted(
-        f for f in files
-        if f not in GENERATED
-        and f.exists()
-        and not any(part.startswith(".") for part in f.relative_to(PRODUCT).parts)
+        (
+            f for f in files
+            if f not in GENERATED
+            and f.exists()
+            and not any(part.startswith(".") for part in f.relative_to(PRODUCT).parts)
+        ),
+        key=lambda f: f.relative_to(PRODUCT).as_posix(),
     )
 
 
