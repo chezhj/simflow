@@ -1,5 +1,10 @@
 # xFlow Plugin Changelog
 
+## [2.2.0] — 2026-12-30
+
+### Changed
+- New command `xFlow/report_procedure`: press it when a procedure pops up that you did not expect, or one you expected does not. It saves what the checklist saw at that moment.
+
 ## [2.1.0] — 2026-12-30
 
 ### Changed
