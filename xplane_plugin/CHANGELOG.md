@@ -1,5 +1,11 @@
 # xFlow Plugin Changelog
 
+## [2.1.0] — 2026-12-30
+
+### Changed
+- Added ability to read legs dataref (long string of all waypoints) 
+  and return a specific one
+
 ## [2.0.1] — 2026-12-08
 
 ### Changed
