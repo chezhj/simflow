@@ -426,9 +426,9 @@ class TestProcedureCategories(SimpleTestCase):
 
 
 class TestPrecruiseProcedureTrigger(SimpleTestCase):
-    """Precruise is a climb procedure: a level-off in the descent must not open it."""
+    """Precruise belongs to the climb: a descent to a lower altitude must not open it."""
 
-    def _fires(self, vs_fpm):
+    def _fires(self, vs_fpm, mcp_ft):
         rule = next(
             o["fields"]["show_rule"] for o in CONTENT
             if o["model"] == "checklist.procedure"
@@ -437,15 +437,17 @@ class TestPrecruiseProcedureTrigger(SimpleTestCase):
         return evaluate_rule(rule, {
             "sim/cockpit2/gauges/indicators/altitude_ft_pilot": 10000,
             "sim/flightmodel/position/vh_ind_fpm": vs_fpm,
+            "laminar/B738/autopilot/altitude": mcp_ft,
             "laminar/B738/switch/land_lights_left_pos": 1,
         })
 
-    def test_fires_in_the_climb(self):
-        self.assertTrue(self._fires(1500))
+    def test_fires_climbing_and_levelled_off_in_the_climb(self):
+        self.assertTrue(self._fires(1500, 36000))
+        self.assertTrue(self._fires(0, 10000))
 
-    def test_stays_quiet_when_level_or_descending(self):
-        self.assertFalse(self._fires(0))
-        self.assertFalse(self._fires(-800))
+    def test_stays_quiet_in_a_descent_to_a_lower_altitude(self):
+        self.assertFalse(self._fires(0, 9000))
+        self.assertFalse(self._fires(-800, 9000))
 
 
 class TestApproachProcedureTrigger(SimpleTestCase):
