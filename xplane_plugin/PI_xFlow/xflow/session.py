@@ -1,6 +1,6 @@
 """
 Talking to the SimFlow server: finding the session, posting dataref state,
-the manual check-next, and rule-miss reports.
+the manual check-next, and rule-miss and procedure reports.
 
 SessionMixin is mixed into PythonInterface. It runs on the HTTP worker thread
 (see net.py) and expects PythonInterface to provide `_log`, `_lock`,
@@ -73,6 +73,44 @@ class SessionMixin:
             self._log("WARNING", f"report_miss: {data.get('detail', 'no cached state')}")
         else:
             self._log("INFO", f"report_miss: unexpected status {status}")
+
+    def _post_report_procedure(self) -> None:
+        if not self._api_key or self._api_key == config.PLACEHOLDER:
+            self._log("ERROR", "api_key not set — edit config.ini")
+            return
+
+        with self._lock:
+            session_id = self._session_id
+        if session_id is None:
+            self._log("WARNING", "report_procedure: no active session")
+            return
+
+        url = self._backend_url.rstrip("/") + "/api/plugin/report-procedure/"
+        headers = {
+            "Authorization": f"Bearer {self._api_key}",
+            "Content-Type": "application/json",
+            "X-Plugin-Version": config.PLUGIN_VERSION,
+        }
+
+        self._log("DEBUG", f"POST {url}")
+        try:
+            status, data = self._http_post_json(url, headers, {"session_id": session_id})
+        except Exception as exc:
+            self._log("ERROR", errors.classify_error(exc))
+            return
+
+        self._log("DEBUG", f"report-procedure response status {status}")
+
+        if status == 200:
+            self._log("INFO", f"procedure reported (report_id={data.get('report_id')})")
+        elif status == 401:
+            self._log("ERROR", "authentication failed — check api_key in config.ini")
+        elif status == 404:
+            self._log("INFO", "report_procedure: no active session")
+        elif status == 422:
+            self._log("WARNING", f"report_procedure: {data.get('detail', 'no cached state')}")
+        else:
+            self._log("INFO", f"report_procedure: unexpected status {status}")
 
     def _fetch_session(self) -> None:
         """

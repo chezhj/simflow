@@ -8,6 +8,7 @@ from .xpapi import xp
 CHECK_NEXT = ("xFlow/check_next_item", "xFlow – Check next checklist item")
 DUMP_WATCH = ("xFlow/dump_watch", "xFlow – Dump watch list and current dataref values to log")
 REPORT_MISS = ("xFlow/report_miss", "xFlow – Report rule miss for the first unchecked checklist item")
+REPORT_PROCEDURE = ("xFlow/report_procedure", "xFlow – Report a wrong or missing procedure popup")
 NET_PROBE = ("xFlow/net_probe", "xFlow – Time DNS, TCP, TLS and HTTP to the backend")
 
 

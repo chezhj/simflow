@@ -1,0 +1,1 @@
+- New command `xFlow/report_procedure`: press it when a procedure pops up that you did not expect, or one you expected does not. It saves what the checklist saw at that moment.

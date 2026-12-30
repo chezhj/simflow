@@ -1,6 +1,13 @@
 from django.contrib import admin
 
-from .models import Attribute, CheckItem, Procedure, RuleMissReport, SOP
+from .models import (
+    Attribute,
+    CheckItem,
+    Procedure,
+    ProcedureReport,
+    RuleMissReport,
+    SOP,
+)
 
 
 class CheckInline(admin.TabularInline):
@@ -94,3 +101,21 @@ admin.site.register(Procedure, ProcedureAdmin)
 admin.site.register(CheckItem)
 admin.site.register(Attribute, AttributeAdmin)
 admin.site.register(RuleMissReport, RuleMissReportAdmin)
+
+
+class ProcedureReportAdmin(admin.ModelAdmin):
+    list_display = [
+        "reported_at", "source", "page", "flight_phase", "last_popup", "plugin_version",
+    ]
+    list_filter = ["source", "page", "last_popup", ("reported_at", admin.DateFieldListFilter)]
+    readonly_fields = [
+        "reported_at", "flight_session", "source", "page", "flight_phase",
+        "last_popup", "popup_history", "rules", "sim_last_contact", "plugin_version",
+    ]
+    ordering = ["-reported_at"]
+
+    def has_add_permission(self, request):
+        return False
+
+
+admin.site.register(ProcedureReport, ProcedureReportAdmin)

@@ -3,10 +3,22 @@ from django.urls import path
 from checklist.export_view import ExportChecklistView
 
 from . import views
-from .api_views import attribute_transition_view, check_view, poll_view, uncheck_view
+from .api_views import (
+    attribute_transition_view,
+    check_view,
+    poll_view,
+    report_procedure_view,
+    uncheck_view,
+)
 
 from .auth_views import account_profile_view, delete_account_view
-from .plugin_views import plugin_check_next, plugin_report_miss, plugin_session, plugin_state
+from .plugin_views import (
+    plugin_check_next,
+    plugin_report_miss,
+    plugin_report_procedure,
+    plugin_session,
+    plugin_state,
+)
 
 app_name = "checklist"
 urlpatterns = [
@@ -25,6 +37,9 @@ urlpatterns = [
     path("api/check/", check_view, name="api_check"),
     path("api/uncheck/", uncheck_view, name="api_uncheck"),
     path("api/attribute-transition/", attribute_transition_view, name="api_attribute_transition"),
+    path("api/report-procedure/", report_procedure_view, name="api_report_procedure"),
+    path("api/plugin/report-procedure/", plugin_report_procedure,
+         name="api_plugin_report_procedure"),
     path("api/plugin/check-next/", plugin_check_next, name="api_plugin_check_next"),
     path("api/plugin/report-miss/", plugin_report_miss, name="api_plugin_report_miss"),
     path("api/plugin/session/", plugin_session, name="api_plugin_session"),

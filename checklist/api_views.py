@@ -7,7 +7,7 @@ from django.conf import settings
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET, require_POST
 
-from . import flight_phase, live_values, waypoint
+from . import flight_phase, live_values, procedure_report, waypoint
 from .flight_session import get_active_flight_session
 from .models import Attribute, CheckItem, FlightItemState, FlightSession, FlightSessionAttribute, IdleDataref, Procedure, SOP
 from .phase import DONE_STATUSES, PhaseContext, active_attribute_ids, phase_state
@@ -115,6 +115,7 @@ def poll_view(request):
     prev_state = session.show_rule_state   # {str(proc.pk): bool}
     new_state = {}
     show_procedures = []
+    popups = []
 
     for proc in Procedure.objects.exclude(show_rule=None).order_by('step'):
         current = evaluate_rule(proc.show_rule, last_state)
@@ -137,6 +138,7 @@ def poll_view(request):
                 checklist_item__procedure=proc,
             ).delete()
             show_procedures.append(proc.slug)
+            popups.append(procedure_report.popup_entry(proc, last_state, poll_started))
         else:
             # Rule continuously True. Only show if pilot has not yet finished.
             proc_items = list(
@@ -160,7 +162,18 @@ def poll_view(request):
 
     if new_state != prev_state:
         session.show_rule_state = new_state
-        session.save(update_fields=["show_rule_state"])
+        update_fields = ["show_rule_state"]
+        if popups:
+            session.popup_history = procedure_report.extend_history(
+                session.popup_history, popups
+            )
+            update_fields.append("popup_history")
+        session.save(update_fields=update_fields)
+        if popups:
+            from .plugin_views import _session_log
+
+            for popup in popups:
+                _session_log(session.pk, {"event": "procedure_shown", **popup})
 
     # Live values for the idle page.
     idle_datarefs = IdleDataref.objects.all()
@@ -363,6 +376,44 @@ def _phase_state_for(session, item):
     """Phase state for the procedure the item belongs to, using the cached snapshot."""
     from .plugin_views import get_datarefs
     return phase_state(session, item.procedure, get_datarefs(session))
+
+
+@require_POST
+def report_procedure_view(request):
+    """
+    POST /api/report-procedure/
+    Body: { "page": "<procedure slug or idle>" }
+    The pilot says a procedure popped up wrongly, or did not pop up.
+
+    200 {"status": "ok", "report_id"}, 403 no flight, 422 no sim data yet.
+    """
+    from .plugin_views import _session_log
+
+    session = _get_flight_session(request)
+    if session is None:
+        return JsonResponse(
+            {"status": "error", "detail": "No active flight session."}, status=403
+        )
+    data, err = _parse_body(request)
+    if err:
+        return err
+    if session.last_datarefs is None:
+        return JsonResponse(
+            {"status": "error", "detail": "No data from the simulator yet."}, status=422
+        )
+
+    page = data.get("page")
+    report = procedure_report.create_report(
+        session, "web", page=page if isinstance(page, str) else ""
+    )
+    _session_log(session.pk, {
+        "ts": report.reported_at.isoformat(),
+        "event": "procedure_reported",
+        "report_id": report.pk,
+        "page": report.page,
+        "rules": report.rules,
+    })
+    return JsonResponse({"status": "ok", "report_id": report.pk})
 
 
 @require_POST

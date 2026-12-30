@@ -87,6 +87,7 @@ Bind these under Settings → Keyboard (search `xFlow`):
 |---|---|
 | `xFlow/check_next_item` | Check the next item — handy on the yoke |
 | `xFlow/report_miss` | Report an item that should have auto-checked but didn't |
+| `xFlow/report_procedure` | Report a procedure that popped up wrongly, or didn't pop up |
 | `xFlow/dump_watch` | Log the current datarefs, for troubleshooting |
 | `xFlow/net_probe` | Time the connection to the server |
 
