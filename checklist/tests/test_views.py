@@ -1322,6 +1322,65 @@ class TestDualPilotResolution(TestCase):
         self.assertIn(self.dual.id, active)
 
 
+class TestCenterTanksFollowThePlan(TestCase):
+    """Attribute CenterTanks is on unless the plan says the wings are enough."""
+
+    def setUp(self):
+        self.center = Attribute.objects.create(
+            id=15, title="CenterTanks", order=99, show=False
+        )
+
+    def active(self, block_fuel):
+        return self.center.id in _resolve_active_ids(
+            selected_attr_ids=[], ofp_attr_ids=set(), block_fuel_kg=block_fuel
+        )
+
+    def test_without_a_plan_it_is_on(self):
+        self.assertTrue(self.active(None))
+
+    def test_unreadable_block_fuel_counts_as_no_plan(self):
+        self.assertTrue(self.active(0))
+
+    def test_block_fuel_above_the_wing_tanks_turns_it_on(self):
+        self.assertTrue(self.active(8910))
+
+    def test_block_fuel_within_the_wing_tanks_leaves_it_off(self):
+        self.assertFalse(self.active(7800))
+        self.assertFalse(self.active(6200))
+
+
+class TestCenterTanksOnStartOfFlight(TestCase):
+    """Starting a flight seeds CenterTanks from the cached plan's block fuel."""
+
+    def setUp(self):
+        self.center = Attribute.objects.create(
+            id=15, title="CenterTanks", order=99, show=False
+        )
+
+    def start(self, **plan):
+        session = self.client.session
+        session["sb_origin"] = "EHAM"
+        for key, value in plan.items():
+            session[key] = value
+        session.save()
+        self.client.post("/", {"action": "start_checklist"})
+        fs = FlightSession.objects.get(
+            session_key=self.client.session["flight_session_key"]
+        )
+        return FlightSessionAttribute.objects.get(
+            flight_session=fs, attribute=self.center
+        ).is_active
+
+    def test_big_load_activates(self):
+        self.assertTrue(self.start(sb_block_fuel=8910))
+
+    def test_small_load_does_not(self):
+        self.assertFalse(self.start(sb_block_fuel=6000))
+
+    def test_plan_without_block_fuel_activates(self):
+        self.assertTrue(self.start())
+
+
 class TestProfileKeepsPilotTemperatureChoice(TestCase):
     """An OFP-derived temperature band must not be forced back on."""
 
