@@ -196,11 +196,13 @@ class TestCommands(unittest.TestCase):
     def test_the_command_names_are_what_users_bind(self):
         names = [c[0] for c in (
             self.commands.CHECK_NEXT, self.commands.DUMP_WATCH,
-            self.commands.REPORT_MISS, self.commands.NET_PROBE,
+            self.commands.REPORT_MISS, self.commands.REPORT_PROCEDURE,
+            self.commands.NET_PROBE,
         )]
         self.assertEqual(
             names,
-            ["xFlow/check_next_item", "xFlow/dump_watch", "xFlow/report_miss", "xFlow/net_probe"],
+            ["xFlow/check_next_item", "xFlow/dump_watch", "xFlow/report_miss",
+             "xFlow/report_procedure", "xFlow/net_probe"],
         )
 
     def test_a_command_registers_and_passes_the_phase_through(self):

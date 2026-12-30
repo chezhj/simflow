@@ -103,6 +103,7 @@
                 check:          d.urlCheck || '',
                 uncheck:        d.urlUncheck || '',
                 attrTransition: d.urlAttrTransition || '',
+                reportProcedure: d.urlReportProcedure || '',
             },
         };
     }

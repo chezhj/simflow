@@ -377,6 +377,12 @@ class FlightSession(models.Model):
         help_text="Last evaluated show_rule result per procedure: {str(proc.pk): bool}. "
                   "Used for rising-edge detection in poll_view.",
     )
+    popup_history = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="The last procedures that popped up because their show_rule turned "
+                  "true, with the condition values at that moment (procedure_report).",
+    )
     last_datarefs = models.JSONField(
         null=True,
         blank=True,
@@ -591,6 +597,37 @@ class RuleMissReport(models.Model):
 
     def __str__(self) -> str:
         return f"Miss: {self.reported_item_label} @ {self.reported_at:%Y-%m-%d %H:%M:%S}"
+
+
+class ProcedureReport(models.Model):
+    """
+    Pilot-triggered diagnostic snapshot for a procedure that popped up wrongly
+    or did not pop up: the recent popups and every show rule as it stood.
+    """
+
+    SOURCE_CHOICES = [("plugin", "X-Plane command"), ("web", "Checklist page")]
+
+    flight_session = models.ForeignKey(
+        FlightSession, on_delete=models.CASCADE, related_name="procedure_reports"
+    )
+    reported_at = models.DateTimeField(db_index=True)
+    source = models.CharField(max_length=10, choices=SOURCE_CHOICES)
+    # Procedure slug (or "idle") the pilot was looking at / had open.
+    page = models.CharField(max_length=50, blank=True)
+    # Slug the suggestion banner showed, when reported from its "Wrong?" button.
+    suggested = models.CharField(max_length=50, blank=True)
+    flight_phase = models.CharField(max_length=30, blank=True)
+    last_popup = models.CharField(max_length=50, blank=True)
+    popup_history = models.JSONField(default=list, blank=True)
+    rules = models.JSONField(default=list)
+    sim_last_contact = models.DateTimeField(null=True, blank=True)
+    plugin_version = models.CharField(max_length=20, blank=True)
+
+    class Meta:
+        ordering = ["-reported_at"]
+
+    def __str__(self) -> str:
+        return f"Report: {self.page or '?'} @ {self.reported_at:%Y-%m-%d %H:%M:%S}"
 
 
 class MaintenanceState(models.Model):

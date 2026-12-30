@@ -31,6 +31,7 @@ Commands registered:
   xFlow/check_next_item  — manually check the next checklist item
   xFlow/dump_watch       — log current watch list and dataref values (INFO)
   xFlow/report_miss      — report the first unchecked item as a rule miss
+  xFlow/report_procedure — report a wrong or missing procedure popup
   xFlow/net_probe        — time DNS / TCP / TLS / HTTP to the backend (INFO)
   Bind via X-Plane Settings → Keyboard or Joystick.
 """
@@ -74,6 +75,9 @@ class PythonInterface(
         self._check_cmd = commands.CheckCommand(*commands.CHECK_NEXT, self._on_check_next)
         self._dump_cmd = commands.CheckCommand(*commands.DUMP_WATCH, self._on_dump_watch)
         self._miss_cmd = commands.CheckCommand(*commands.REPORT_MISS, self._on_report_miss)
+        self._report_cmd = commands.CheckCommand(
+            *commands.REPORT_PROCEDURE, self._on_report_procedure
+        )
         self._probe_cmd = commands.CheckCommand(*commands.NET_PROBE, self._on_net_probe)
 
         self._init_net()
@@ -164,6 +168,7 @@ class PythonInterface(
         self._check_cmd.destroy()
         self._dump_cmd.destroy()
         self._miss_cmd.destroy()
+        self._report_cmd.destroy()
         self._probe_cmd.destroy()
 
     # ── Command handler ────────────────────────────────────────────────────── #
@@ -206,6 +211,11 @@ class PythonInterface(
         if phase != 0:
             return
         self._submit(self._post_report_miss)
+
+    def _on_report_procedure(self, phase: int):
+        if phase != 0:
+            return
+        self._submit(self._post_report_procedure)
 
     def _on_net_probe(self, phase: int):
         if phase != 0:

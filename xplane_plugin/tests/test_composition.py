@@ -29,7 +29,8 @@ class TestMethodsComeFromTheMixins(unittest.TestCase):
             module.net.NetMixin: ("_submit", "_submit_state", "_worker_loop", "_http_get",
                                   "_http_post_json", "_http_session"),
             module.session.SessionMixin: ("_fetch_session", "_post_state", "_post_check_next",
-                                          "_post_report_miss"),
+                                          "_post_report_miss",
+                                          "_post_report_procedure"),
             module.flightloop.FlightLoopMixin: ("_resolve_dref", "_flight_loop"),
             module.probe.ProbeMixin: ("_timed", "_probe_stage", "_run_net_probe",
                                       "_probe_fresh_get"),
@@ -44,7 +45,8 @@ class TestMethodsComeFromTheMixins(unittest.TestCase):
         self.assertEqual(
             own - {"__init__"},
             {"_log", "XPluginStart", "XPluginEnable", "XPluginDisable", "XPluginStop",
-             "_on_check_next", "_on_dump_watch", "_on_report_miss", "_on_net_probe"},
+             "_on_check_next", "_on_dump_watch", "_on_report_miss",
+             "_on_report_procedure", "_on_net_probe"},
         )
 
 

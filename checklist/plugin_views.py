@@ -17,7 +17,7 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt  # used inside require_api_key
 from django.views.decorators.http import require_GET, require_POST
 
-from . import flight_phase, live_values
+from . import flight_phase, live_values, procedure_report
 from .flight_session import expire_if_idle
 from .models import (
     api_key_digest,
@@ -863,4 +863,54 @@ def plugin_report_miss(request):
         "leaf_evaluations": leaf_evals,
     })
 
+    return JsonResponse({"status": "ok", "report_id": report.pk})
+
+
+@require_api_key
+@require_POST
+def plugin_report_procedure(request):
+    """
+    POST /api/plugin/report-procedure/
+
+    Pilot triggers this when a procedure popped up wrongly, or did not pop up.
+    Stores the recent popups and every show rule as it stands.
+
+    Body:   {"session_id": <int>}
+    200:    {"status": "ok", "report_id": <int>}
+    400 bad body, 401 bad API key, 404 no active session,
+    422 no cached dataref state.
+    """
+    data, err = _parse_body(request)
+    if err:
+        return err
+
+    session_id = data.get("session_id")
+    if not isinstance(session_id, int):
+        return JsonResponse({"detail": "session_id must be an integer."}, status=400)
+
+    try:
+        session = FlightSession.objects.get(
+            pk=session_id, user_profile=request.plugin_profile, is_active=True
+        )
+    except FlightSession.DoesNotExist:
+        return JsonResponse({}, status=404)
+
+    if session.last_datarefs is None:
+        return JsonResponse(
+            {"detail": "No dataref state cached for this session."}, status=422
+        )
+
+    report = procedure_report.create_report(
+        session,
+        "plugin",
+        page=session.active_phase or "idle",
+        plugin_version=request.headers.get("X-Plugin-Version", ""),
+    )
+    _session_log(session.pk, {
+        "ts": report.reported_at.isoformat(),
+        "event": "procedure_reported",
+        "report_id": report.pk,
+        "page": report.page,
+        "rules": report.rules,
+    })
     return JsonResponse({"status": "ok", "report_id": report.pk})

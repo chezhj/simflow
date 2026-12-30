@@ -15,6 +15,7 @@
     <script src="{% static 'checklist/temperature.js' %}"></script>
     <script src="{% static 'checklist/live-values.js' %}"></script>
     <script src="{% static 'checklist/flight-data-panel.js' %}"></script>
+    <script src="{% static 'checklist/procedure-report.js' %}"></script>
 {% endblock head %}
 
 {% block content %}
@@ -64,6 +65,8 @@
                 <div class="proc-phase" data-phase-label>In Flight</div>
                 <div class="proc-title">No active procedure</div>
             </div>
+            <button type="button" class="btn-report-proc" data-report-procedure="idle"
+                    title="Report a wrong or missing procedure">Report</button>
         </div>
 
         <div class="checklist-scroll">

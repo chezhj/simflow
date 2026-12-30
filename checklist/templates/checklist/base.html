@@ -30,7 +30,8 @@
          data-url-poll="{% url 'checklist:api_poll' %}"
          data-url-check="{% url 'checklist:api_check' %}"
          data-url-uncheck="{% url 'checklist:api_uncheck' %}"
-         data-url-attr-transition="{% url 'checklist:api_attribute_transition' %}"></div>
+         data-url-attr-transition="{% url 'checklist:api_attribute_transition' %}"
+         data-url-report-procedure="{% url 'checklist:api_report_procedure' %}"></div>
 
     {% comment %}
       Rendered on every page so SimFlow.csrfToken() can always use the input,

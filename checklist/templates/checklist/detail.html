@@ -15,6 +15,7 @@
     <script src="{% static 'checklist/temperature.js' %}"></script>
     <script src="{% static 'checklist/live-values.js' %}"></script>
     <script src="{% static 'checklist/flight-data-panel.js' %}"></script>
+    <script src="{% static 'checklist/procedure-report.js' %}"></script>
 {% endblock head %}
 
 {% block content %}
@@ -57,11 +58,15 @@
 
     <div class="proc-main">
 
-        <a class="suggest-banner js-hidden" id="suggest-banner" href="#" aria-live="polite">
-            <span class="suggest-banner-icon" aria-hidden="true">⚠</span>
-            <span class="suggest-banner-text"></span>
-            <span class="suggest-banner-cta">Open →</span>
-        </a>
+        <div class="suggest-banner js-hidden" id="suggest-banner" aria-live="polite">
+            <a class="suggest-banner-link" href="#">
+                <span class="suggest-banner-icon" aria-hidden="true">⚠</span>
+                <span class="suggest-banner-text"></span>
+                <span class="suggest-banner-cta">Open →</span>
+            </a>
+            <button type="button" class="btn-report-proc" data-report-procedure="{{ procedure.slug }}"
+                    title="Report a wrong or missing procedure">Wrong?</button>
+        </div>
 
         <div class="proc-header">
             <button type="button" class="proc-menu-toggle" id="proc-menu-toggle" aria-label="Show procedures">☰</button>
@@ -74,6 +79,8 @@
                     </div>
                 </div>
             </div>
+            <button type="button" class="btn-report-proc" data-report-procedure="{{ procedure.slug }}"
+                    title="Report a wrong or missing procedure">Report</button>
             <div class="proc-header-right">
                 <div class="proc-stats">
                     <div class="proc-stats-primary" id="proc-stats-primary"> </div>
@@ -661,6 +668,8 @@
        auto-navigates on a procedure page — the pilot is mid-checklist. */
     var banner     = document.getElementById('suggest-banner');
     var bannerText = banner ? banner.querySelector('.suggest-banner-text') : null;
+    var bannerLink = banner ? banner.querySelector('.suggest-banner-link') : null;
+    var bannerReport = banner ? banner.querySelector('[data-report-procedure]') : null;
 
     /* Hysteresis: show on the first firing poll, but require this many
        consecutive non-firing polls before hiding. A show_rule sitting on a
@@ -714,7 +723,10 @@
                 bannerIdleCount = 0;
                 var slug = firing[0];
                 var navEl = navElFor(slug);
-                if (navEl) banner.href = navEl.getAttribute('href');
+                if (navEl) bannerLink.href = navEl.getAttribute('href');
+                /* Stays set while the banner lingers, so "Wrong?" reports what
+                   the pilot sees even after the rule has turned false. */
+                bannerReport.setAttribute('data-report-suggested', slug);
                 if (bannerText) bannerText.textContent = navTitleFor(slug) + ' suggested — tap to open';
                 banner.classList.remove('js-hidden');
             } else if (++bannerIdleCount >= BANNER_IDLE_POLLS) {
