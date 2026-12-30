@@ -5,7 +5,7 @@ Three independent release processes share one mono-repo. The web app and the plu
 | Artefact | Tag format | Tool |
 |---|---|---|
 | Web app | `v*` | Release workflow (GitHub Actions) |
-| X-Plane plugin | `plugin-v*` | `scripts/bump_plugin.py` |
+| X-Plane plugin | `plugin-v*` | Plugin Release workflow (GitHub Actions); `scripts/bump_plugin.py` by hand as fallback |
 | Checklist content (SOP) | none: the version is `content_version` in the fixture | `scripts/bump_content_version.py` |
 
 ---
@@ -87,9 +87,29 @@ xplane_plugin/PI_xFlow/
 - Plugin changes in `xplane_plugin/` are complete and tested.
 - If the web app needs to know about the new plugin (a new major or minor), plan the order: the tag is pushed **before** the app release that accompanies it, and `checklist/plugin_version.py` moves with the bump commit. Until the app is released, a newer plugin is classified `ok`. Once it is released, a plugin a **major** behind is `blocked` and one a **minor** behind gets a warning (see `plugin_status_for_version`).
 
+### Release notes: collected as PRs merge
+
+A PR that changes a file in `xplane_plugin/PI_xFlow/` adds **one small file** in `xplane_plugin/changes/` (see its README), with bullet lines written for users ("what changes for me"). One file per PR cannot conflict, and a PR that is still open during a release cannot land its line in a section that is already released: its file just waits for the next release. The `plugin-changelog` check (`scripts/check_plugin_changelog.py`) turns red when such a PR adds none; like the other checks it does not block the merge. It also labels the PR `plugin`, so `label:plugin` lists the merged PRs that touched the plugin. The generated updater lists and `version.txt` do not count as a plugin change.
+
 ### Steps
 
-**1. Phase 1 — prepare**
+**1. Run the Plugin Release workflow**
+
+GitHub → Actions → **Plugin Release** → Run workflow, on `master`. Choose `increment` (`patch`, `minor`, `major`; the new version is worked out from `version.txt`). Tick `dry_run` first if you want to read the notes: the summary shows the version and the notes, nothing is pushed.
+
+The workflow:
+1. runs CI (`ci.yaml`);
+2. runs `scripts/bump_plugin.py <version> --no-git`: it fails when there are no note files, otherwise writes `version.txt` and `checklist/plugin_version.py`, regenerates the updater lists, collects the note files into a new `## [<version>] — <date>` section of `CHANGELOG.md` and deletes them;
+3. commits `chore(plugin): bump version to X.Y.Z` to `master`, tags `plugin-vX.Y.Z` and pushes both (with `GITHUB_TOKEN`, like the web Release);
+4. calls `plugin-release.yml` for that tag (a tag pushed with `GITHUB_TOKEN` starts no workflow itself).
+
+It shares the `release` concurrency group with the web Release, so the two never push at the same time; a run that had to wait checks out the current `master`, not the commit it was started on. Commit and tag go in one atomic push.
+
+Then run the web Release when the server must know the new plugin (see the prerequisite above), with **`increment: PATCH`**: the bump commit is `chore(plugin)`, so on `auto` the web Release may find nothing bumpable and deploy nothing.
+
+**Fallback: by hand**
+
+Phase 1 — prepare:
 
 ```
 python scripts/bump_plugin.py <new-version>
@@ -97,32 +117,22 @@ python scripts/bump_plugin.py <new-version>
 
 - Writes `xplane_plugin/PI_xFlow/version.txt` and `CURRENT_PLUGIN_VERSION` in `checklist/plugin_version.py`.
 - Regenerates the updater files (`scripts/make_plugin_depot.py`).
-- Prepends a stub section to `xplane_plugin/CHANGELOG.md`.
-- Creates commit `chore(plugin): bump version to X.Y.Z`.
-- Tags `plugin-vX.Y.Z`.
+- Collects the note files into the new version's section and deletes them (a stub to fill in when there were none).
+- Creates commit `chore(plugin): bump version to X.Y.Z` and tags `plugin-vX.Y.Z`.
 
-**2. Edit the release notes**
-
-Fill in `xplane_plugin/CHANGELOG.md` under the new version heading (replace the `(fill in release notes)` placeholder).
-
-**3. Phase 2 — amend and push**
+Check or edit the notes in `xplane_plugin/CHANGELOG.md`, then phase 2:
 
 ```
 python scripts/bump_plugin.py --push
 ```
 
-- Stages the edited CHANGELOG.
-- Amends the bump commit (preserves the commit message).
-- Moves the tag to the amended commit.
-- Pushes the branch and the tag.
+- Stages the changelog, amends the bump commit, moves the tag to it and pushes the branch and the tag. The tag push runs `plugin-release.yml`.
 
-**4. GitHub Actions runs automatically**
-
-`.github/workflows/plugin-release.yml`:
+**What `plugin-release.yml` does** (called by the workflow, or started by a pushed `plugin-v*` tag):
 
 - fails if the tag does not match `version.txt`, or the updater lists are out of date;
 - zips the `PI_xFlow` folder as it is (`xflow-plugin.zip`; it can never contain `config.ini`, which is not tracked);
-- publishes a GitHub Release with the zip;
+- publishes a GitHub Release with the zip, the notes being the changelog section of that version;
 - **last**, force-pushes the tagged commit to the `plugin-release` branch, which is what users' SkunkCrafts Updater downloads.
 
 Users download from `https://github.com/chezhj/simflow/releases`, or update through the updater.

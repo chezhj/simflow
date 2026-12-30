@@ -1,6 +1,8 @@
-name: Plugin Release
+name: Plugin Build and Publish
 
-# Triggered when a tag matching plugin-v* is pushed.
+# Triggered when a tag matching plugin-v* is pushed (manual fallback), and called by
+# plugin-bump.yml (the "Plugin Release" workflow) with the tag it just pushed: a tag
+# pushed with GITHUB_TOKEN starts no workflow, so the call is how it gets here.
 #
 # The plugin is the folder xplane_plugin/PI_xFlow/, shipped as it is in the repo:
 #   1. as xflow-plugin.zip on a GitHub Release (manual install), and
@@ -21,6 +23,16 @@ on:
   push:
     tags:
       - "plugin-v*"
+  workflow_call:
+    inputs:
+      tag:
+        description: "The plugin-vX.Y.Z tag to build and publish"
+        required: true
+        type: string
+
+env:
+  # One source for which release is built: the called tag, else the pushed one.
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   release:
@@ -34,12 +46,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
+          ref: ${{ env.TAG }}
           fetch-depth: 0   # full history so git log works for the release body
 
       - name: Extract version from tag
         id: version
         run: |
-          TAG="${GITHUB_REF_NAME}"          # e.g. plugin-v1.0.0
+          TAG="${TAG}"                      # e.g. plugin-v1.0.0
           VERSION="${TAG#plugin-v}"         # e.g. 1.0.0
           echo "tag=$TAG"       >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
@@ -53,24 +66,27 @@ jobs:
           fi
           python scripts/make_plugin_depot.py --check
 
-      - name: Build release notes from git log
+      - name: Build release notes (changelog section, else git log)
         id: notes
         run: |
           TAG="${{ steps.version.outputs.tag }}"
+          VERSION="${{ steps.version.outputs.version }}"
 
-          # Find the previous plugin-v* tag (if any)
-          PREV_TAG=$(git tag --list "plugin-v*" --sort=-version:refname \
-            | grep -v "^${TAG}$" | head -1)
+          # The section of xplane_plugin/CHANGELOG.md for this version, without its
+          # heading: it is what the Plugin Release workflow collected from xplane_plugin/changes/.
+          NOTES=$(awk -v h="## [${VERSION}]" '
+            index($0, h) == 1 { on = 1; next }
+            on && /^## / { exit }
+            on { print }
+          ' xplane_plugin/CHANGELOG.md | sed 's/^### /#### /')
 
-          if [ -n "$PREV_TAG" ]; then
-            RANGE="${PREV_TAG}..${TAG}"
-          else
-            RANGE="${TAG}"
+          if [ -z "$NOTES" ]; then
+            # Older tags and hand-made ones: fall back to the commits that touched the plugin.
+            PREV_TAG=$(git tag --list "plugin-v*" --sort=-version:refname \
+              | grep -v "^${TAG}$" | head -1)
+            if [ -n "$PREV_TAG" ]; then RANGE="${PREV_TAG}..${TAG}"; else RANGE="${TAG}"; fi
+            NOTES=$(git log "$RANGE" --oneline -- xplane_plugin/ | sed 's/^/- /')
           fi
-
-          # Commits that touched plugin files
-          NOTES=$(git log "$RANGE" --oneline -- xplane_plugin/ \
-            | sed 's/^/- /')
 
           if [ -z "$NOTES" ]; then
             NOTES="- Initial release"
@@ -81,7 +97,7 @@ jobs:
             echo "## xFlow Plugin ${{ steps.version.outputs.version }}"
             echo ""
             echo "### Changes"
-            echo "$NOTES"
+            printf '%s\n' "$NOTES"
             echo ""
             echo "### Installation"
             echo "Extract the zip into your \`PythonPlugins/\` folder:"
@@ -128,4 +144,4 @@ jobs:
       # branch is owned by this workflow, and a re-run or a hotfix tagged on an
       # older commit must be able to move it.
       - name: Publish to the plugin-release branch (SkunkCrafts Updater)
-        run: git push --force origin "${GITHUB_SHA}:refs/heads/plugin-release"
+        run: git push --force origin "$(git rev-parse HEAD):refs/heads/plugin-release"

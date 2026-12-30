@@ -1,0 +1,149 @@
+name: Plugin Release
+
+# Started by hand: Actions > "Plugin Release" > "Run workflow" (on master).
+#   test    -> the CI workflow (ci.yaml)
+#   bump    -> scripts/bump_plugin.py --no-git: version.txt, checklist/plugin_version.py,
+#              the updater lists, and the note files in xplane_plugin/changes/ are collected
+#              into a new section of xplane_plugin/CHANGELOG.md (and deleted). Commit, tag, push.
+#   release -> plugin-release.yml for that tag: zip, GitHub Release, plugin-release branch
+#
+# Release notes are collected as plugin PRs merge (each adds a file to
+# xplane_plugin/changes/, see plugin-changelog.yml). This workflow only chooses the version and ships.
+# `dry_run` does everything except the push, and shows what would ship in the summary.
+#
+# The manual flow (scripts/bump_plugin.py, then --push) still works; see docs/RELEASE.md §2.
+#
+# Only GITHUB_TOKEN is used. A tag pushed with it starts no other workflow, which is why
+# plugin-release.yml is called from here instead of waiting for its tag trigger.
+
+on:
+  workflow_dispatch:
+    inputs:
+      increment:
+        description: "Which part of the plugin version goes up (2.1.0: patch 2.1.1, minor 2.2.0, major 3.0.0)."
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+        default: minor
+      dry_run:
+        description: "Show the version and release notes in the summary; push nothing."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Same group as release.yml: both push a bump commit to master, never at the same time.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: test
+    uses: ./.github/workflows/ci.yaml
+
+  bump:
+    name: Bump plugin version & tag
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.result.outputs.tag }}
+    steps:
+      - name: Only release from master
+        if: github.ref != 'refs/heads/master'
+        run: |
+          echo "::error::Run this workflow on master (it was started on ${GITHUB_REF_NAME})."
+          exit 1
+
+      # ref: master, not the commit this run was dispatched on: when this run waited in
+      # the concurrency group for another release, master has moved on since, and a push
+      # from the old commit would be rejected.
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Work out the new version
+        id: version
+        env:
+          INCREMENT: ${{ inputs.increment }}
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import os
+          from pathlib import Path
+          major, minor, patch = (int(x) for x in Path("xplane_plugin/PI_xFlow/version.txt").read_text().strip().split("."))
+          inc = os.environ["INCREMENT"]
+          if inc == "major":
+              major, minor, patch = major + 1, 0, 0
+          elif inc == "minor":
+              minor, patch = minor + 1, 0
+          else:
+              patch += 1
+          print(f"version={major}.{minor}.{patch}")
+          PY
+
+      - name: Refuse a tag that already exists
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/plugin-v${VERSION}" >/dev/null; then
+            echo "::error::plugin-v${VERSION} already exists."
+            exit 1
+          fi
+
+      - name: Bump files and stamp the changelog
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: python scripts/bump_plugin.py "${VERSION}" --no-git
+
+      - name: Depot lists agree with the files
+        run: python scripts/make_plugin_depot.py --check
+
+      - name: Summary
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          {
+            echo "## Plugin ${VERSION}$([ "${DRY_RUN}" = "true" ] && echo ' (dry run, nothing pushed)')"
+            echo ""
+            echo "Release notes, from the changelog:"
+            echo ""
+            awk -v h="## [${VERSION}]" 'index($0, h) == 1 { on = 1; next } on && /^## / { exit } on { print }' xplane_plugin/CHANGELOG.md
+            echo ""
+            echo "Then run the web Release with increment PATCH: the bump commit is chore(plugin), so on auto it may find nothing to release and the server would not learn plugin ${VERSION}."
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit, tag and push
+        id: result
+        if: ${{ !inputs.dry_run }}
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u xplane_plugin checklist/plugin_version.py
+          git commit -m "chore(plugin): bump version to ${VERSION}"
+          git tag "plugin-v${VERSION}"
+          # Atomic: either master and the tag both move, or neither does.
+          git push --atomic origin HEAD:master "refs/tags/plugin-v${VERSION}"
+          echo "tag=plugin-v${VERSION}" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: release
+    needs: bump
+    if: needs.bump.outputs.tag != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/plugin-release.yml
+    with:
+      tag: ${{ needs.bump.outputs.tag }}

@@ -1,0 +1,52 @@
+name: Plugin changelog
+
+# Plugin release notes are collected as PRs merge: a PR that changes the plugin adds a
+# small file to xplane_plugin/changes/ (one per PR: no conflicts, and a PR open during a
+# release cannot land its line in a released section). The Plugin Release workflow
+# (plugin-bump.yml) collects the files into the next version.
+#
+# Job `plugin-changelog` goes red when a PR changes xplane_plugin/PI_xFlow/ without such
+# a file. Like the other checks it is not enforced: nothing requires it, so the merge
+# button stays usable (see CLAUDE.md, "The checks"). It also labels the PR `plugin`, so
+# the merged PRs that touched the plugin can be filtered on GitHub.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write   # only for the label
+
+jobs:
+  plugin-changelog:
+    name: plugin-changelog
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the merge base with the target branch
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Plugin change has a changelog line
+        id: check
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set +e
+          python scripts/check_plugin_changelog.py "origin/${BASE_REF}" | tee check.out
+          status=${PIPESTATUS[0]}
+          grep -m1 '^plugin=' check.out >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      # Best effort: a fork's token is read-only, and the label is a convenience.
+      - name: Label the PR `plugin`
+        if: always() && steps.check.outputs.plugin == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels" -f 'labels[]=plugin'
