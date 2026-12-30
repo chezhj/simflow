@@ -103,7 +103,24 @@ jobs:
       - name: Bump files and stamp the changelog
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: python scripts/bump_plugin.py "${VERSION}" --no-git
+        run: |
+          # On failure, repeat the script's ERROR line as an annotation and in the run
+          # summary, so it shows on the run page and not only in this step's log.
+          # pipefail: the default shell has none, and tee would hide the script's exit code.
+          set -o pipefail
+          if ! python scripts/bump_plugin.py "${VERSION}" --no-git 2>&1 | tee bump.out; then
+            msg=$(grep -m1 '^ERROR:' bump.out | sed 's/^ERROR: *//')
+            msg="${msg:-bump_plugin.py failed, see the step log.}"
+            echo "::error title=Plugin release stopped::${msg}"
+            {
+              echo "## Plugin release stopped"
+              echo ""
+              echo "${msg}"
+              echo ""
+              echo "Nothing was committed, tagged or published."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
       - name: Depot lists agree with the files
         run: python scripts/make_plugin_depot.py --check
