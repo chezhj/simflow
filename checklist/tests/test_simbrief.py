@@ -250,5 +250,47 @@ class TestSimBriefHeaders(unittest.TestCase):
         )  # Token should be in headers
 
 
+class TestPlanUnits(unittest.TestCase):
+    """SimBrief.parse_xml keeps params/units and converts mass values to kg."""
+
+    @staticmethod
+    def _parse(units, block_ramp, reserve, alternate_burn):
+        xml = (
+            "<OFP>"
+            f"<params><units>{units}</units></params>"
+            "<origin><icao_code>EHAM</icao_code><elevation>0</elevation>"
+            "<plan_rwy>18R</plan_rwy></origin>"
+            "<destination><icao_code>LFPG</icao_code></destination>"
+            f"<fuel><plan_ramp>{block_ramp}</plan_ramp><reserve>{reserve}</reserve>"
+            f"<alternate_burn>{alternate_burn}</alternate_burn></fuel>"
+            "<tlr><takeoff><conditions><temperature>15</temperature>"
+            "<altimeter>30.00</altimeter></conditions>"
+            "<runway><identifier>18R</identifier><length>11000</length></runway>"
+            "</takeoff></tlr>"
+            "<atc><callsign>KLM1</callsign></atc>"
+            "</OFP>"
+        )
+        simbrief = SimBrief(pilot_id="test")
+        simbrief.parse_xml(xml)
+        return simbrief
+
+    def test_kgs_plan_keeps_the_values(self):
+        simbrief = self._parse("kgs", "6500", "1200", "300")
+        self.assertEqual(simbrief.plan_units, "kgs")
+        self.assertEqual(simbrief.block_fuel, 6500)
+        self.assertEqual(simbrief.finres_altn, 1500)
+
+    def test_lbs_plan_is_converted_to_kg(self):
+        simbrief = self._parse("lbs", "13228", "2646", "661")
+        self.assertEqual(simbrief.plan_units, "lbs")
+        self.assertEqual(simbrief.block_fuel, 6000)
+        self.assertEqual(simbrief.finres_altn, 1500)
+
+    def test_missing_units_assume_kgs(self):
+        simbrief = self._parse("", "6500", "1200", "300")
+        self.assertEqual(simbrief.plan_units, "kgs")
+        self.assertEqual(simbrief.block_fuel, 6500)
+
+
 if __name__ == "__main__":
     unittest.main()

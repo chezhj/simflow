@@ -158,7 +158,7 @@ def _get_user_default_ids(user_profile) -> set[int]:
 
 
 # The wing tanks hold this much; any block fuel above it goes into the center tank.
-# In kg. Block fuel is compared as read from the plan until its unit is handled (#125).
+# In kg. SimBrief converts a plan in lbs to kg before it reaches the session.
 WING_TANK_CAPACITY = 7800
 _CENTER_TANKS_TITLE = "CenterTanks"
 
@@ -290,6 +290,9 @@ def _flight_info_defaults(simbrief_data: dict) -> dict:
         "callsign": simbrief_data.get("callsign", ""),
         "block_fuel_kg": simbrief_data.get("block_fuel"),
         "finres_altn_kg": simbrief_data.get("finres_altn"),
+        "plan_units": simbrief_data.get("plan_units")
+        if simbrief_data.get("plan_units") in ("kgs", "lbs")
+        else "kgs",
         "oat": oat,
         "ofp_loaded": True,
         "ofp": simbrief_data.get("ofp") or {},
@@ -378,6 +381,8 @@ def _fetch_and_cache_simbrief(request, simbrief_id: str) -> None:
     request.session["sb_callsign"] = getattr(sb, "callsign", "") or ""
     request.session["sb_block_fuel"] = getattr(sb, "block_fuel", None)
     request.session["sb_finres_altn"] = getattr(sb, "finres_altn", None)
+    units = getattr(sb, "plan_units", None)
+    request.session["sb_plan_units"] = units if units in ("kgs", "lbs") else "kgs"
     ofp = getattr(sb, "ofp", None)
     request.session["sb_ofp"] = ofp if isinstance(ofp, dict) else {}
     request.session["sb_simbrief_id"] = simbrief_id
@@ -715,6 +720,7 @@ def _get_simbrief_session_data(request) -> dict | None:
             "callsign": request.session.get("sb_callsign", ""),
             "block_fuel": request.session.get("sb_block_fuel"),
             "finres_altn": request.session.get("sb_finres_altn"),
+            "plan_units": request.session.get("sb_plan_units", ""),
             "ofp": request.session.get("sb_ofp", {}),
         }
     return None
@@ -735,6 +741,7 @@ _FLIGHT_SESSION_KEYS = [
     "sb_callsign",
     "sb_block_fuel",
     "sb_finres_altn",
+    "sb_plan_units",
     "sb_ofp",
     "sb_derived_attribs",
     "sb_derived_fresh",

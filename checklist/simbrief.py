@@ -23,6 +23,19 @@ from checklist.flightdata.providers import ofp as ofp_provider
 
 logger = logging.getLogger(__name__)
 
+# SimBrief states the plan's mass unit in params/units; 1 lb = 0.45359237 kg.
+KG_PER_LB = 0.45359237
+
+
+def _to_kg(value, units):
+    """A SimBrief mass value in kg; lbs plans are converted, kgs is a no-op."""
+    if not value:
+        return None
+    mass = float(value)
+    if units == "lbs":
+        return round(mass * KG_PER_LB)
+    return int(mass)
+
 
 class SimBrief:
     """
@@ -46,6 +59,7 @@ class SimBrief:
         self.ofp = {}
         self.error_message = None
         self.mock_token = None
+        self.plan_units = None
 
     def xml_url(self) -> str:
         """
@@ -118,13 +132,16 @@ class SimBrief:
 
         self.callsign = root.findtext("atc/callsign") or ""
 
+        units = (root.findtext("params/units") or "").strip().lower()
+        self.plan_units = "lbs" if units == "lbs" else "kgs"
+
         block_str = root.findtext("fuel/plan_ramp")
-        self.block_fuel = int(float(block_str)) if block_str else None
+        self.block_fuel = _to_kg(block_str, self.plan_units)
 
         reserve_str = root.findtext("fuel/reserve")
         altn_str = root.findtext("fuel/alternate_burn")
-        reserve = int(float(reserve_str)) if reserve_str else 0
-        altn = int(float(altn_str)) if altn_str else 0
+        reserve = _to_kg(reserve_str, self.plan_units) or 0
+        altn = _to_kg(altn_str, self.plan_units) or 0
         self.finres_altn = reserve + altn if (reserve_str or altn_str) else None
 
         # Token values for check-item chips. Must never break the fields above.

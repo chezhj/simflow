@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, Mock, patch
 from django.db.models.query import QuerySet
 from django.test import RequestFactory, TestCase
 
-from checklist.models import Attribute, FlightItemState, FlightSession, FlightSessionAttribute, Procedure, UserAttributeDefault
+from checklist.models import Attribute, FlightInfo, FlightItemState, FlightSession, FlightSessionAttribute, Procedure, UserAttributeDefault
 from checklist.tests.testFactories import (
     AttributeFactory,
     CheckItemFactory,
@@ -1379,6 +1379,57 @@ class TestCenterTanksOnStartOfFlight(TestCase):
 
     def test_plan_without_block_fuel_activates(self):
         self.assertTrue(self.start())
+
+
+_LBS_PLAN_XML = (
+    "<OFP>"
+    "<params><units>lbs</units></params>"
+    "<origin><icao_code>EHAM</icao_code><elevation>0</elevation>"
+    "<plan_rwy>18R</plan_rwy></origin>"
+    "<destination><icao_code>LFPG</icao_code></destination>"
+    "<fuel><plan_ramp>13228</plan_ramp><reserve>2646</reserve>"
+    "<alternate_burn>661</alternate_burn></fuel>"
+    "<tlr><takeoff><conditions><temperature>15</temperature>"
+    "<altimeter>30.00</altimeter></conditions>"
+    "<runway><identifier>18R</identifier><length>11000</length></runway>"
+    "</takeoff></tlr>"
+    "<atc><callsign>KLM1</callsign></atc>"
+    "</OFP>"
+)
+
+
+class TestLbsPlanUnits(TestCase):
+    """A plan in lbs reaches the session and FlightInfo in kg."""
+
+    def setUp(self):
+        self.center = Attribute.objects.create(
+            id=15, title="CenterTanks", order=99, show=False
+        )
+
+    @patch("checklist.simbrief.requests.get")
+    def test_lbs_plan_is_cached_in_kg_and_keeps_center_tanks_off(self, mock_get):
+        mock_get.return_value.content = _LBS_PLAN_XML.encode()
+        response = self.client.post(
+            "/", {"action": "get_plan", "simbrief_id": "12345"}
+        )
+        self.assertEqual(response.status_code, 302)
+        session = self.client.session
+        self.assertEqual(session["sb_block_fuel"], 6000)
+        self.assertEqual(session["sb_finres_altn"], 1500)
+        self.assertEqual(session["sb_plan_units"], "lbs")
+
+        self.client.post("/", {"action": "start_checklist"})
+        flight_session = FlightSession.objects.get(
+            session_key=self.client.session["flight_session_key"]
+        )
+        self.assertFalse(
+            FlightSessionAttribute.objects.get(
+                flight_session=flight_session, attribute=self.center
+            ).is_active
+        )
+        info = FlightInfo.objects.get(flight_session=flight_session)
+        self.assertEqual(info.block_fuel_kg, 6000)
+        self.assertEqual(info.plan_units, "lbs")
 
 
 class TestProfileKeepsPilotTemperatureChoice(TestCase):

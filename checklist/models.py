@@ -433,6 +433,12 @@ class FlightInfo(models.Model):
     callsign = models.CharField(max_length=20, blank=True)
     block_fuel_kg = models.IntegerField(null=True, blank=True, help_text="Block fuel in kg (plan_ramp)")
     finres_altn_kg = models.IntegerField(null=True, blank=True, help_text="FINRES+ALTN in kg")
+    plan_units = models.CharField(
+        max_length=8,
+        default="kgs",
+        blank=True,
+        help_text="Mass unit of the SimBrief plan (params/units): kgs or lbs",
+    )
     ofp_loaded = models.BooleanField(default=False)
     ofp = models.JSONField(
         default=dict,
