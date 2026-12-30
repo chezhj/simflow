@@ -6,8 +6,9 @@ request; it saves both of us time.
 
 ## Say hello first
 
-Before you write code, **open an issue (or comment on an existing one) and
-introduce yourself**: who you are, which part you want to work on, and how you
+Before you write code, **introduce yourself in
+[Discussions](https://github.com/chezhj/simflow/discussions) (or comment on an
+existing issue)**: who you are, which part you want to work on, and how you
 use SimFlow (sim, aircraft, how you fly). A couple of lines is plenty.
 
 - Pull requests that arrive without a prior issue or introduction may be
@@ -19,7 +20,7 @@ use SimFlow (sim, aircraft, how you fly). A couple of lines is plenty.
 
 ## Good first contributions
 
-- Bug reports with steps to reproduce, the aircraft and plugin version, and the
+- Bug reports (use the issue form) with steps to reproduce, the aircraft and plugin version, and the
   relevant lines from `XPPython3Log.txt` (`[xFlow]` lines).
 - Small fixes and clean-ups that stay inside one area.
 - Corrections to checklist wording or auto-check rules, with the source you
