@@ -1,0 +1,69 @@
+name: Bug report
+description: Something in SimFlow does not work as expected
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Questions and ideas belong in
+        [Discussions](https://github.com/chezhj/simflow/discussions) instead.
+        Please do not paste passwords or tokens.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what did you see instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the profile and choose ...
+        2. Go to the "Before start" procedure
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it happen?
+      options:
+        - Checklist item or procedure
+        - Auto-check (item does not tick or ticks wrongly)
+        - SimBrief import
+        - X-Plane plugin
+        - Profile / account
+        - Layout on my device
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: item
+    attributes:
+      label: Procedure and item
+      description: For an auto-check problem, which procedure and item text?
+  - type: input
+    id: versions
+    attributes:
+      label: SimFlow and plugin version
+      description: Shown in the app and in the plugin's `version.txt`.
+  - type: input
+    id: setup
+    attributes:
+      label: Aircraft, X-Plane version, browser and device
+      placeholder: Zibo B738, X-Plane 12.x, Chrome on Android tablet
+  - type: textarea
+    id: log
+    attributes:
+      label: Log lines
+      description: Lines starting `[xFlow]` from `XPPython3Log.txt`, if the plugin is involved.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
