@@ -157,9 +157,28 @@ def _get_user_default_ids(user_profile) -> set[int]:
     )
 
 
+# The wing tanks hold this much; any block fuel above it goes into the center tank.
+# In kg. Block fuel is compared as read from the plan until its unit is handled (#125).
+WING_TANK_CAPACITY = 7800
+_CENTER_TANKS_TITLE = "CenterTanks"
+
+
+def _center_tanks_needed(block_fuel) -> bool:
+    """
+    Whether the center tank is used. Decided by the SimBrief plan (block fuel above
+    what the wings hold). With no plan, or no readable block fuel, it is assumed
+    needed: showing a center pump item that is not needed costs a tap, hiding a
+    needed one costs a missed step.
+    """
+    if not isinstance(block_fuel, (int, float)) or block_fuel <= 0:
+        return True
+    return block_fuel > WING_TANK_CAPACITY
+
+
 def _resolve_active_ids(
     selected_attr_ids: list[int],
     ofp_attr_ids: set[int],
+    block_fuel=None,
 ) -> set[int]:
     """
     Compute the final set of active attribute IDs.
@@ -182,11 +201,17 @@ def _resolve_active_ids(
 
     Example: AboveZero (show=False, over_ruled_by=Anti-Ice Normal) is activated
     automatically whenever Anti-Ice Normal is not selected.
+
+    CenterTanks (show=False) follows the plan: it is on unless ``block_fuel``
+    says the wing tanks are enough (see ``_center_tanks_needed``).
     """
     active = set(selected_attr_ids)
+    center_needed = _center_tanks_needed(block_fuel)
     for attr in Attribute.objects.filter(show=False):
         if attr.live_rule_mode:
             continue  # plugin-driven: starts OFF, activated by live_rule evaluation
+        if attr.title == _CENTER_TANKS_TITLE and not center_needed:
+            continue
         if attr.over_ruled_by_id is None or attr.over_ruled_by_id not in active:
             active.add(attr.id)
     return active
@@ -225,10 +250,11 @@ def _update_session_attributes(
     selected_attr_ids: list[int],
     ofp_attr_ids: set[int],
     user_default_ids: set[int],
+    block_fuel=None,
 ) -> None:
     """Apply attribute form choices to an existing FlightSession in-place."""
     selected_set = set(selected_attr_ids)
-    active_ids = _resolve_active_ids(selected_attr_ids, ofp_attr_ids)
+    active_ids = _resolve_active_ids(selected_attr_ids, ofp_attr_ids, block_fuel)
     for attr in Attribute.objects.all():
         is_active = attr.id in active_ids
         if attr.id in ofp_attr_ids:
@@ -279,6 +305,7 @@ def _create_flight_session(
     pilot_role: str,
     pilot_function: str,
     active_phase: str = "",
+    block_fuel=None,
 ) -> FlightSession:
     """
     Create a FlightSession with FlightSessionAttribute rows (one per Attribute)
@@ -295,7 +322,7 @@ def _create_flight_session(
 
     # Resolve the active attribute set up front so the flow-mode preference can be
     # snapshotted onto the session at creation (stable for the whole flight).
-    active_ids = _resolve_active_ids(selected_attr_ids, ofp_attr_ids)
+    active_ids = _resolve_active_ids(selected_attr_ids, ofp_attr_ids, block_fuel)
 
     session = FlightSession.objects.create(
         user_profile=user_profile,
@@ -420,6 +447,7 @@ def profile_view(request):
     if request.method == "POST" and request.POST.get("action") == "start_checklist":
         selected_ids = [int(x) for x in request.POST.getlist("attributes")]
         ofp_ids = set(request.session.get("sb_derived_attribs", []))
+        block_fuel = request.session.get("sb_block_fuel")
 
         dual_mode = "dual_mode" in request.POST
         if dual_mode:
@@ -472,7 +500,11 @@ def profile_view(request):
                     existing_session.pilot_overrides = overrides
                     existing_session.save(update_fields=["pilot_overrides"])
                 _update_session_attributes(
-                    existing_session, selected_ids, ofp_ids, user_default_ids
+                    existing_session,
+                    selected_ids,
+                    ofp_ids,
+                    user_default_ids,
+                    block_fuel,
                 )
                 if (
                     existing_session.pilot_role != pilot_role
@@ -516,6 +548,7 @@ def profile_view(request):
             simbrief_data=simbrief_data,
             pilot_role=pilot_role,
             pilot_function=pilot_function,
+            block_fuel=block_fuel,
         )
 
         # Housekeeping, at most once a day across all workers and never able
