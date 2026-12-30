@@ -669,6 +669,7 @@
     var banner     = document.getElementById('suggest-banner');
     var bannerText = banner ? banner.querySelector('.suggest-banner-text') : null;
     var bannerLink = banner ? banner.querySelector('.suggest-banner-link') : null;
+    var bannerReport = banner ? banner.querySelector('[data-report-procedure]') : null;
 
     /* Hysteresis: show on the first firing poll, but require this many
        consecutive non-firing polls before hiding. A show_rule sitting on a
@@ -723,6 +724,9 @@
                 var slug = firing[0];
                 var navEl = navElFor(slug);
                 if (navEl) bannerLink.href = navEl.getAttribute('href');
+                /* Stays set while the banner lingers, so "Wrong?" reports what
+                   the pilot sees even after the rule has turned false. */
+                bannerReport.setAttribute('data-report-suggested', slug);
                 if (bannerText) bannerText.textContent = navTitleFor(slug) + ' suggested — tap to open';
                 banner.classList.remove('js-hidden');
             } else if (++bannerIdleCount >= BANNER_IDLE_POLLS) {

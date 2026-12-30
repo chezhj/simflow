@@ -26,7 +26,10 @@
                 'Content-Type': 'application/json',
                 'X-CSRFToken': SimFlow.csrfToken(),
             },
-            body: JSON.stringify({page: btn.getAttribute('data-report-procedure')}),
+            body: JSON.stringify({
+                page: btn.getAttribute('data-report-procedure'),
+                suggested: btn.getAttribute('data-report-suggested') || '',
+            }),
         }).then(function (res) {
             if (res.ok) done('Reported');
             else done(res.status === 422 ? 'No sim data' : 'Failed');

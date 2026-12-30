@@ -382,7 +382,8 @@ def _phase_state_for(session, item):
 def report_procedure_view(request):
     """
     POST /api/report-procedure/
-    Body: { "page": "<procedure slug or idle>" }
+    Body: { "page": "<procedure slug or idle>", "suggested": "<slug>" }
+    "suggested" is the procedure on the banner, when "Wrong?" was used.
     The pilot says a procedure popped up wrongly, or did not pop up.
 
     200 {"status": "ok", "report_id"}, 403 no flight, 422 no sim data yet.
@@ -403,14 +404,19 @@ def report_procedure_view(request):
         )
 
     page = data.get("page")
+    suggested = data.get("suggested")
     report = procedure_report.create_report(
-        session, "web", page=page if isinstance(page, str) else ""
+        session,
+        "web",
+        page=page if isinstance(page, str) else "",
+        suggested=suggested if isinstance(suggested, str) else "",
     )
     _session_log(session.pk, {
         "ts": report.reported_at.isoformat(),
         "event": "procedure_reported",
         "report_id": report.pk,
         "page": report.page,
+        "suggested": report.suggested,
         "rules": report.rules,
     })
     return JsonResponse({"status": "ok", "report_id": report.pk})

@@ -80,6 +80,12 @@ class TestReport(_Base):
         self.assertEqual((rule["items_done"], rule["items_total"]), (0, 1))
         self.assertEqual(rule["conditions"][0]["actual"], 9000)
 
+    def test_banner_report_stores_the_suggested_procedure(self):
+        self.seed({"alt": 9800})
+        self.post("api_report_procedure", {"page": "other", "suggested": "precruise"})
+        report = ProcedureReport.objects.get()
+        self.assertEqual((report.page, report.suggested), ("other", "precruise"))
+
     def test_missing_dataref_is_marked(self):
         self.seed({})
         self.post("api_report_procedure", {"page": "idle"})

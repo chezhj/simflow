@@ -614,6 +614,8 @@ class ProcedureReport(models.Model):
     source = models.CharField(max_length=10, choices=SOURCE_CHOICES)
     # Procedure slug (or "idle") the pilot was looking at / had open.
     page = models.CharField(max_length=50, blank=True)
+    # Slug the suggestion banner showed, when reported from its "Wrong?" button.
+    suggested = models.CharField(max_length=50, blank=True)
     flight_phase = models.CharField(max_length=30, blank=True)
     last_popup = models.CharField(max_length=50, blank=True)
     popup_history = models.JSONField(default=list, blank=True)

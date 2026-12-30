@@ -57,7 +57,7 @@ def rule_snapshot(session, datarefs):
     return rules
 
 
-def create_report(session, source, page="", plugin_version=""):
+def create_report(session, source, page="", plugin_version="", suggested=""):
     """
     Persist a ProcedureReport. The caller has checked that session.last_datarefs
     is not None.
@@ -71,6 +71,7 @@ def create_report(session, source, page="", plugin_version=""):
         reported_at=now,
         source=source,
         page=page[:50],
+        suggested=suggested[:50],
         flight_phase=(session.flight_phase_state or {}).get("phase") or "",
         last_popup=last.get("slug", ""),
         popup_history=history,

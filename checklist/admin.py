@@ -105,12 +105,13 @@ admin.site.register(RuleMissReport, RuleMissReportAdmin)
 
 class ProcedureReportAdmin(admin.ModelAdmin):
     list_display = [
-        "reported_at", "source", "page", "flight_phase", "last_popup", "plugin_version",
+        "reported_at", "source", "page", "suggested", "flight_phase", "last_popup",
+        "plugin_version",
     ]
     list_filter = ["source", "page", "last_popup", ("reported_at", admin.DateFieldListFilter)]
     readonly_fields = [
-        "reported_at", "flight_session", "source", "page", "flight_phase",
-        "last_popup", "popup_history", "rules", "sim_last_contact", "plugin_version",
+        "reported_at", "flight_session", "source", "page", "suggested",
+        "flight_phase", "last_popup", "popup_history", "rules", "sim_last_contact", "plugin_version",
     ]
     ordering = ["-reported_at"]
 
