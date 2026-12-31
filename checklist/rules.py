@@ -167,6 +167,52 @@ _OPS = {
 }
 
 
+LEAF_OPS = frozenset(_OPS) | {"abs_diff_lte"}
+RULE_FIELDS = (
+    "show_rule",
+    "auto_check_rule",
+    "not_applicable_rule",
+    "live_rule",
+    "live_rule_gate",
+)
+
+
+def rule_problems(rule, path="rule") -> list:
+    """
+    Problems that would make a rule silently never (or always) fire.
+
+    evaluate_rule treats an unknown operator as "does not pass" without a word,
+    so a typo such as "ne" for "neq" leaves a procedure dead for good. This is
+    called when content is imported, so that never reaches a flight.
+    """
+    if rule is None:
+        return []
+    if not isinstance(rule, dict):
+        return [f"{path}: a rule must be an object, not {type(rule).__name__}"]
+    problems = []
+    for key in ("all", "any"):
+        if key in rule:
+            children = rule[key]
+            if not isinstance(children, list):
+                return [f"{path}.{key}: must be a list"]
+            for i, child in enumerate(children):
+                problems.extend(rule_problems(child, f"{path}.{key}[{i}]"))
+            return problems
+    if "fmc_line" in rule:
+        if "contains" not in rule and "not_contains" not in rule:
+            problems.append(f"{path}: fmc_line needs contains or not_contains")
+        return problems
+    op = rule.get("op")
+    if op in ("near", "corridor"):
+        return problems
+    if op not in LEAF_OPS:
+        known = ", ".join(sorted(LEAF_OPS | {"near", "corridor"}))
+        problems.append(f"{path}: unknown operator {op!r} (known: {known})")
+    if not rule.get("dataref"):
+        problems.append(f"{path}: a comparison needs a dataref")
+    return problems
+
+
 def _resolve_ref(rule: dict, state: dict):
     """
     Resolve the comparison base value for a leaf rule.

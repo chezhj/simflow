@@ -9,6 +9,7 @@ from checklist.rules import (
     collect_datarefs,
     collect_leaf_evaluations,
     evaluate_rule,
+    rule_problems,
 )
 
 # LOWI 08 threshold used as FMC reference point throughout.
@@ -346,3 +347,37 @@ class TestRefScale(unittest.TestCase):
         leaf = collect_leaf_evaluations(self.RULE, state)[0]
         self.assertIn("x33.8639", leaf["required"])
         self.assertTrue(leaf["pass"])
+
+
+class TestRuleProblems(unittest.TestCase):
+    """rule_problems catches what evaluate_rule would silently treat as false."""
+
+    def test_unknown_operator_is_reported_with_its_path(self):
+        rule = {"all": [{"dataref": "a", "op": "gt", "value": 1},
+                        {"any": [{"dataref": "b", "op": "ne", "value": 1}]}]}
+        problems = rule_problems(rule, "show_rule")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("show_rule.all[1].any[0]", problems[0])
+        self.assertIn("'ne'", problems[0])
+
+    def test_the_engine_really_does_ignore_the_unknown_operator(self):
+        self.assertFalse(evaluate_rule({"dataref": "a", "op": "ne", "value": 1}, {"a": 0}))
+        self.assertTrue(evaluate_rule({"dataref": "a", "op": "neq", "value": 1}, {"a": 0}))
+
+    def test_every_supported_shape_is_clean(self):
+        for rule in (
+            {"dataref": "a", "op": "eq", "value": 1},
+            {"dataref": "a", "op": "abs_diff_lte", "ref": "b", "tolerance": 2},
+            {"fmc_line": "l", "contains": "X"},
+            {"fmc_line": "l", "not_contains": "X"},
+            {"op": "near", "ref_lat": "a", "ref_lon": "b", "meters": 5},
+            {"op": "corridor", "ref_lat": "a", "ref_lon": "b", "crs": "c"},
+            None,
+        ):
+            self.assertEqual(rule_problems(rule), [], rule)
+
+    def test_missing_dataref_and_bad_shapes(self):
+        self.assertTrue(rule_problems({"op": "eq", "value": 1}))
+        self.assertTrue(rule_problems({"all": "nope"}))
+        self.assertTrue(rule_problems("nope"))
+        self.assertTrue(rule_problems({"fmc_line": "l"}))
