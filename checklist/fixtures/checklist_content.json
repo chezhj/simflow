@@ -5,9 +5,9 @@
     "fields": {
       "name": "Boeing 737-800",
       "icao_code": "B738",
-      "content_version": "1.12.2",
-      "release_notes": "- The precruise procedure only pops up while climbing (more than 100 fpm), not when level or descending.\n- Center fuel pump items now follow the SimBrief plan: shown when the block fuel is above 7800 kg, and also when there is no plan. They no longer depend on a live fuel reading, so Preflight no longer reopens after fueling.\n- Cruise procedure (waypoint reached): the fuel check now shows the next FMC waypoint and the fuel the flight plan expects remaining there (needs the updated X-Plane plugin).\n- Cruise procedure (waypoint reached) no longer appears while descending faster than 300 fpm.\n- On stand, the wind in the connection bar now comes from the weather at the aircraft (true direction, knots), because the cockpit wind indicator reads 000/0 on the ground.\n- Start Sim: ATC prep now also mentions the VATSIM radar next to the IVAO webeye; Flight Planning IVAO is now Flight Planning ATC; TA/RA setting is now As required; fixed spelling errors (SimToolkitPro, clearance, altimeter, selector, positive, brake and others).\n- Select Transition (ARR page) now ticks by itself when the arrival has no transition or one is selected, on FMC line 2 or 3.\n- New optional item in the approach procedure after Flaps 5: arm approach mode (APP); with ATC only when approved.\n- Flaps 15 moved from the approach procedure to the landing checklist, after Landing Gear.\n- The approach procedure now appears from 25 nm to the destination instead of 15 nm.\n- The securing procedure now opens automatically after the parking procedure.\n- More check items now tick automatically: anti-ice and lights during icing, warning lights, zone temperature, pushback (BetterPushback), cruise-level MCP altitude, FMC approach data and the cabin temperature selectors, and the PFD and standby altimeter settings, and the standby power switch.\n- Flight Controls (Before Taxi) now shows above 0 C and is skipped in icing conditions; it ticks when the rudder, ailerons or elevator reach full deflection.\n- The TA/RA item in Engine Start is now optional; the transponder item in Before Takeoff no longer is.\n- The connection bar now shows live values from the sim: ground speed, heading and wind on the ground, flight level, IAS, Mach and wind in the air.\n- Check items now show flight plan values (SimBrief OFP) as chips next to the SOP text: cruise and landing altitude, runway and heading, callsign, route fields, ZFW, reserves, cost index, wind, ISA deviation, transition altitude and level, takeoff flaps, V-speeds, SEL temperature, fuel and payload. Without a plan the chips are simply absent.\n- Takeoff Flaps (CDU preflight) now says \"As calculated\" instead of \"As calculated (5)\"; the flap setting comes from the plan chip, so without a plan the usual setting is no longer hinted.",
-      "updated_at": "2026-12-27T20:18:38.800762Z",
+      "content_version": "1.12.3",
+      "release_notes": "- The take-off config test (Before Takeoff) now ticks at an annunciator value above 0.15 instead of 0.2.",
+      "updated_at": "2026-12-31T09:45:22.462327Z",
       "phase_signals": {
         "ground_speed_kt": {
           "dataref": "sim/flightmodel/position/groundspeed",
@@ -4487,7 +4487,7 @@
           {
             "dataref": "laminar/B738/annunciator/takeoff_config",
             "op": "gt",
-            "value": 0.2
+            "value": 0.15
           },
           {
             "dataref": "laminar/B738/axis/throttle2",
