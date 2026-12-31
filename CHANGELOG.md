@@ -1,3 +1,9 @@
+## v2.22.0 (2026-12-31)
+
+### Feat
+
+- **reports**: add redacted report export endpoint (#133)
+
 ## v2.21.0 (2026-12-30)
 
 ### Feat
