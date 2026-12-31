@@ -5,8 +5,8 @@
     "fields": {
       "name": "Boeing 737-800",
       "icao_code": "B738",
-      "content_version": "1.12.5",
-      "release_notes": "- The take-off config tests (Flight deck preparation: Thrust Levers, and Before Takeoff: Throttle above 40%) now read the take-off configuration warning itself (takeoff_config_warn, 1 when the warning sounds) instead of the annunciator brightness, which was read too dim to tick.",
+      "content_version": "1.12.6",
+      "release_notes": "- Typo fixed: the OVHT TEST item now says Wing-Body OVERHEAT Light (was OVERHEAD).\n- TAT Test now ticks when the test button is held (tat_test_pos = 1); the old rule needed a value above 1 and never fired.\n- The take-off config tests (Flight deck preparation: Thrust Levers, and Before Takeoff: Throttle above 40%) now read the take-off configuration warning itself (takeoff_config_warn, 1 when the warning sounds) instead of the annunciator brightness, which was read too dim to tick.",
       "updated_at": "2026-12-31T09:45:22.462327Z",
       "phase_signals": {
         "ground_speed_kt": {
@@ -1391,7 +1391,7 @@
       "role": "FO",
       "auto_check_rule": {
         "dataref": "laminar/B738/push_button/tat_test_pos",
-        "op": "gt",
+        "op": "eq",
         "value": 1
       },
       "attributes": [
@@ -1832,7 +1832,7 @@
       "item": "OVHT TEST",
       "procedure": 2,
       "step": 40,
-      "setting": "Press and hold 5 Seconds, Wing-Body OVERHEAD Light Illuminates",
+      "setting": "Press and hold 5 Seconds, Wing-Body OVERHEAT Light Illuminates",
       "action_label": "TESTED",
       "dataref_expression": "",
       "role": "FO",
