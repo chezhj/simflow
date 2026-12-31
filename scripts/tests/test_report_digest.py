@@ -18,7 +18,10 @@ def proc(i, **kw):
     return {
         "id": i, "reported_hour": "2026-12-30T14:00:00+00:00", "source": "plugin",
         "page": EVIL, "suggested": "", "flight_phase": "climb", "last_popup": "p",
-        "plugin_version": "2.2.0", "rules": [{"slug": "p", "passes": True}],
+        "plugin_version": "2.2.0",
+        "rules": [{"slug": "p", "passes": True},
+                  {"slug": "cruise-entry", "passes": False, "items_done": 0,
+                   "items_total": 5, "conditions": [{**COND, "dataref": "played"}]}],
         "popup_history": [{"slug": "p", "ts": "2026-12-30T14", "conditions": [COND]}],
         **kw,
     }
@@ -44,6 +47,13 @@ class TestDigest(unittest.TestCase):
                 self.assertRegex(line, r"`[^`\n]*@everyone[^`\n]*`")
         self.assertNotIn("\n# heading", body)
         self.assertNotIn("[click](http://evil)\n", body)
+
+    def test_failing_conditions_of_rules_that_did_not_pass_are_shown(self):
+        body, *_ = digest.build_digest(
+            {"procedure_reports": [proc(1)], "miss_reports": []}, (0, 0)
+        )
+        self.assertIn("rule `cruise-entry`: does not pass, items `0`/`5`", body)
+        self.assertIn("failing: `played`", body)
 
     def test_marker_holds_last_ids_and_roundtrips(self):
         body, p, m, n = digest.build_digest(
