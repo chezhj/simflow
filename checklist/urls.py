@@ -3,6 +3,7 @@ from django.urls import path
 from checklist.export_view import ExportChecklistView
 
 from . import views
+from .report_export import export_reports
 from .api_views import (
     attribute_transition_view,
     check_view,
@@ -44,4 +45,5 @@ urlpatterns = [
     path("api/plugin/report-miss/", plugin_report_miss, name="api_plugin_report_miss"),
     path("api/plugin/session/", plugin_session, name="api_plugin_session"),
     path("api/plugin/state/", plugin_state, name="api_plugin_state"),
+    path("api/ops/reports/", export_reports, name="api_export_reports"),
 ]

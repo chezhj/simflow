@@ -227,6 +227,7 @@ FLIGHT_SESSION_IDLE_HOURS = 12
 # what keeps the pre-migrate backup from growing without limit.
 CLEANUP_KEEP_SESSIONS_PER_USER = 4    # most recent flights kept per account
 CLEANUP_ORPHAN_DAYS = 30              # ownerless sessions, by last contact
+CLEANUP_REPORT_DAYS = 120             # problem reports, by reported_at (not by flight)
 CLEANUP_MIN_INTERVAL_HOURS = 24       # how often the flight-start trigger fires
 
 # ── Plugin compatibility window ────────────────────────────────────────────── #

@@ -7,7 +7,8 @@ cascade and the session log file with them, and never run more than once per
 interval however many Passenger workers ask at once.
 
 The protections matter more than the deletions here. This command cascades into
-FlightSessionAttribute, FlightItemState and RuleMissReport, and unlike the
+FlightSessionAttribute and FlightItemState (problem reports outlive the
+session and are deleted by age), and unlike the
 content import there is no fixture to restore from.
 """
 
@@ -32,6 +33,8 @@ from checklist.models import (
     FlightSession,
     FlightSessionAttribute,
     MaintenanceState,
+    ProcedureReport,
+    RuleMissReport,
 )
 from checklist.models import Attribute
 from checklist.tests.ViewTestCase import ViewTestCase
@@ -240,6 +243,56 @@ class TestExpiredDjangoSessions(_RetentionBase):
 
         remaining = set(Session.objects.values_list("session_key", flat=True))
         self.assertSetEqual(remaining, {live.session_key})
+
+
+class TestReportRetention(_RetentionBase):
+    """Reports are kept by their own age, not with their flight."""
+
+    def _reports(self, session, age_days):
+        when = timezone.now() - timedelta(days=age_days)
+        procedure = ProcedureReport.objects.create(
+            flight_session=session, reported_at=when, source="plugin"
+        )
+        miss = RuleMissReport.objects.create(
+            flight_session=session, reported_at=when, reported_item_label="x",
+            active_phase="p", leaf_evaluations=[],
+        )
+        return procedure, miss
+
+    def test_a_report_survives_its_flight_being_cleaned_up(self):
+        old_flight = _session(self.profile, age_days=50)
+        procedure, miss = self._reports(old_flight, age_days=3)
+        for day in (0, 1, 2, 3):
+            _session(self.profile, age_days=day)
+
+        run_cleanup(keep=4, orphan_days=30, report_days=120)
+
+        self.assertFalse(FlightSession.objects.filter(pk=old_flight.pk).exists())
+        procedure.refresh_from_db()
+        miss.refresh_from_db()
+        self.assertIsNone(procedure.flight_session)
+        self.assertIsNone(miss.flight_session)
+
+    def test_reports_go_after_their_own_age(self):
+        session = _session(self.profile, active=True)
+        old = self._reports(session, age_days=121)
+        fresh = self._reports(session, age_days=119)
+
+        report = run_cleanup(keep=4, orphan_days=30, report_days=120)
+
+        self.assertEqual(report.reports_expired, 2)
+        for row in old:
+            self.assertFalse(type(row).objects.filter(pk=row.pk).exists())
+        for row in fresh:
+            self.assertTrue(type(row).objects.filter(pk=row.pk).exists())
+
+    def test_dry_run_counts_but_keeps_expired_reports(self):
+        self._reports(_session(self.profile, active=True), age_days=200)
+
+        report = run_cleanup(keep=4, orphan_days=30, report_days=120, dry_run=True)
+
+        self.assertEqual(report.reports_expired, 2)
+        self.assertEqual(ProcedureReport.objects.count(), 1)
 
 
 class TestDryRun(_RetentionBase):
@@ -498,7 +551,6 @@ class TestTheDryRunMatchesTheRealThing(_RetentionBase):
             "FlightSession",
             "FlightSessionAttribute",
             "FlightItemState",
-            "RuleMissReport",
             "FlightInfo",
         ):
             self.assertIn(model_name, planned, f"{model_name} missing from the plan")

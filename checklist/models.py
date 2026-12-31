@@ -567,8 +567,13 @@ class RuleMissReport(models.Model):
     rule and the leaf-condition evaluation results.
     """
 
+    # SET_NULL: a report outlives its flight; run_cleanup deletes it by age.
     flight_session = models.ForeignKey(
-        FlightSession, on_delete=models.CASCADE, related_name="rule_miss_reports"
+        FlightSession,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="rule_miss_reports",
     )
     reported_at = models.DateTimeField(db_index=True)
 
@@ -607,8 +612,13 @@ class ProcedureReport(models.Model):
 
     SOURCE_CHOICES = [("plugin", "X-Plane command"), ("web", "Checklist page")]
 
+    # SET_NULL: a report outlives its flight; run_cleanup deletes it by age.
     flight_session = models.ForeignKey(
-        FlightSession, on_delete=models.CASCADE, related_name="procedure_reports"
+        FlightSession,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="procedure_reports",
     )
     reported_at = models.DateTimeField(db_index=True)
     source = models.CharField(max_length=10, choices=SOURCE_CHOICES)
