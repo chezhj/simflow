@@ -6,7 +6,7 @@
       "name": "Boeing 737-800",
       "icao_code": "B738",
       "content_version": "1.12.4",
-      "release_notes": "- Cruise Entry could never appear: its rule used an operator the engine does not know. It now shows when the MCP altitude is within 2000 ft of the cruise altitude and the climb continues, until the cruise sound has played.",
+      "release_notes": "- Cruise Entry could never appear: its rule used an operator the engine does not know. It now shows while climbing as soon as the selected (MCP) altitude is within 2000 ft of the cruise altitude, whatever the actual altitude, until the cruise sound has played.",
       "updated_at": "2026-12-31T09:45:22.462327Z",
       "phase_signals": {
         "ground_speed_kt": {
