@@ -37,6 +37,7 @@ from django.db import transaction
 
 from checklist.flight_phase import validate_definitions
 from checklist.live_values import validate_live_definitions
+from checklist.rules import RULE_FIELDS, rule_problems
 
 # The content models, in dependency order for safe loading.
 CONTENT_MODELS = [
@@ -307,6 +308,15 @@ class Command(BaseCommand):
                     for problem in validate_live_definitions(
                         obj["fields"].get("live_signals", {})
                     )
+                )
+
+        # An unknown operator never raises at run time: the rule just never
+        # passes. Found for real in Cruise Entry ("ne" instead of "neq").
+        for obj in data:
+            for field in RULE_FIELDS:
+                errors.extend(
+                    f"{obj['model']} pk {obj['pk']}: {field}: {problem}"
+                    for problem in rule_problems(obj["fields"].get(field), "rule")
                 )
 
         if not prune:

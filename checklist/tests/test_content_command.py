@@ -332,6 +332,19 @@ class TestContentImportValidation(ContentCommandTestCase):
         data[0]["pk"] = None
         self._assert_refused(data)
 
+    def test_refuses_a_rule_with_an_unknown_operator(self):
+        """A typo such as "ne" for "neq" would leave a procedure dead silently."""
+        data = self._fixture_of_current_content()
+        data[1]["fields"]["show_rule"] = {
+            "all": [{"dataref": "x", "op": "ne", "value": 1}]
+        }
+        self._assert_refused(data)
+
+    def test_refuses_a_bad_auto_check_rule_on_an_item(self):
+        data = self._fixture_of_current_content()
+        data[2]["fields"]["auto_check_rule"] = {"dataref": "x", "op": "equals", "value": 1}
+        self._assert_refused(data)
+
     def test_refuses_a_dangling_over_ruled_by(self):
         data = self._fixture_of_current_content()
         data[0]["fields"]["over_ruled_by"] = 9999
