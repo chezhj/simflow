@@ -5,8 +5,8 @@
     "fields": {
       "name": "Boeing 737-800",
       "icao_code": "B738",
-      "content_version": "1.12.4",
-      "release_notes": "- Cruise Entry could never appear: its rule used an operator the engine does not know. It now shows while climbing as soon as the selected (MCP) altitude is within 2000 ft of the cruise altitude, whatever the actual altitude, until the cruise sound has played.",
+      "content_version": "1.12.5",
+      "release_notes": "- The take-off config tests (Flight deck preparation: Thrust Levers, and Before Takeoff: Throttle above 40%) now read the take-off configuration warning itself (takeoff_config_warn, 1 when the warning sounds) instead of the annunciator brightness, which was read too dim to tick.",
       "updated_at": "2026-12-31T09:45:22.462327Z",
       "phase_signals": {
         "ground_speed_kt": {
@@ -4485,9 +4485,9 @@
             "value": 0.4
           },
           {
-            "dataref": "laminar/B738/annunciator/takeoff_config",
-            "op": "gt",
-            "value": 0.15
+            "dataref": "laminar/B738/system/takeoff_config_warn",
+            "op": "eq",
+            "value": 1
           },
           {
             "dataref": "laminar/B738/axis/throttle2",
@@ -7501,9 +7501,9 @@
             "value": 0.4
           },
           {
-            "dataref": "laminar/B738/annunciator/takeoff_config",
-            "op": "lt",
-            "value": 0.2
+            "dataref": "laminar/B738/system/takeoff_config_warn",
+            "op": "eq",
+            "value": 0
           },
           {
             "dataref": "laminar/B738/axis/throttle2",
