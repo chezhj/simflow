@@ -67,7 +67,7 @@ class _Base(TestCase):
 
 class TestRedaction(_Base):
 
-    def test_aircraft_position_never_exported(self):
+    def test_exact_aircraft_coordinates_dropped_distance_kept(self):
         out = json.dumps([
             redact_procedure_report(self.procedure_report()),
             redact_miss_report(self.miss_report()),
@@ -117,9 +117,23 @@ class TestEndpoint(_Base):
         with mock.patch.dict(os.environ, {"REPORT_EXPORT_TOKEN": "short"}):
             self.assertEqual(self.get(token="short").status_code, 404)
 
-    def test_post_not_allowed(self):
+    def test_post_without_token_is_404_with_token_405(self):
+        self.assertEqual(self.client.post(self.url).status_code, 404)
         r = self.client.post(self.url, HTTP_AUTHORIZATION=f"Bearer {TOKEN}")
         self.assertEqual(r.status_code, 405)
+
+    def test_client_text_is_checked(self):
+        report = self.procedure_report()
+        report.page = "@everyone [x](http://evil)"
+        report.suggested = "precruise"
+        report.plugin_version = "1.0 <b>"
+        report.save()
+        report.rules = [{"slug": "a", "conditions": [{**ALT, "actual": "y" * 500}]}]
+        out = redact_procedure_report(report, frozenset({"precruise"}))
+        self.assertEqual(out["page"], "")
+        self.assertEqual(out["suggested"], "precruise")
+        self.assertEqual(out["plugin_version"], "")
+        self.assertEqual(len(out["rules"][0]["conditions"][0]["actual"]), 80)
 
     def test_returns_reports_and_paginates_by_id(self):
         first = self.procedure_report()
@@ -139,5 +153,5 @@ class TestEndpoint(_Base):
     def test_no_queries_scale_with_rows(self):
         for _ in range(3):
             self.procedure_report()
-        with self.assertNumQueries(2):
+        with self.assertNumQueries(3):
             self.get()

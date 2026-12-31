@@ -7,18 +7,26 @@ named below. A new model field or a new key in a rule evaluation stays out
 until someone decides it is safe.
 
 What is deliberately left out: the flight session, the user and anything that
-identifies them, the sim contact time, and the aircraft's own position
-(``ac_lat_val`` / ``ac_lon_val`` of "near" rules, and the value of any
-latitude/longitude dataref). Timestamps are rounded down to the hour.
+identifies them, and the sim contact time. Timestamps are rounded down to the
+hour. The aircraft position and the FMC text are not sensitive (simulated
+flights): ``along_m`` / ``cross_m`` and CDU lines are exported. The exact
+``ac_lat_val`` / ``ac_lon_val`` of "near" rules and the value of a
+latitude/longitude dataref are dropped only because ``dist_m`` already says what
+the rule needed.
+
+Text a client can send (``page``, ``suggested``, ``plugin_version``, and string
+values read from the sim) is checked or shortened before it is exported, since
+the digest is written to a public issue where it could become a mention, a link
+or broken markdown.
 """
 
 import hmac
+import re
 
 from decouple import config
-from django.http import Http404, JsonResponse
-from django.views.decorators.http import require_GET
+from django.http import Http404, HttpResponseNotAllowed, JsonResponse
 
-from .models import ProcedureReport, RuleMissReport
+from .models import Procedure, ProcedureReport, RuleMissReport
 
 MAX_ROWS = 200
 
@@ -30,6 +38,21 @@ LEAF_KEYS = (
     "along_m", "cross_m",
 )
 _POSITION_WORDS = ("latitude", "longitude")
+MAX_TEXT = 80
+_VERSION_RE = re.compile(r"\d{1,3}(\.\d{1,3}){1,3}")
+
+
+def _version(value):
+    return value if _VERSION_RE.fullmatch(value or "") else ""
+
+
+def _slug(value, known):
+    """A procedure slug or 'idle'; anything else was typed by a client."""
+    return value if value in known or value == "idle" else ""
+
+
+def _short(value):
+    return value[:MAX_TEXT] if isinstance(value, str) else value
 
 
 def _hour(dt):
@@ -39,7 +62,7 @@ def _hour(dt):
 def _leaf(ev):
     if not isinstance(ev, dict):
         return None
-    out = {k: ev[k] for k in LEAF_KEYS if k in ev}
+    out = {k: _short(ev[k]) for k in LEAF_KEYS if k in ev}
     if any(w in str(out.get("dataref", "")).lower() for w in _POSITION_WORDS):
         out.pop("actual", None)
     return out
@@ -74,17 +97,17 @@ def _rule(entry):
     }
 
 
-def redact_procedure_report(r):
+def redact_procedure_report(r, known_slugs=frozenset()):
     return {
         "kind": "procedure",
         "id": r.pk,
         "reported_hour": _hour(r.reported_at),
         "source": r.source,
-        "page": r.page,
-        "suggested": r.suggested,
+        "page": _slug(r.page, known_slugs),
+        "suggested": _slug(r.suggested, known_slugs),
         "flight_phase": r.flight_phase,
         "last_popup": r.last_popup,
-        "plugin_version": r.plugin_version,
+        "plugin_version": _version(r.plugin_version),
         "popup_history": [_popup(e) for e in (r.popup_history or [])],
         "rules": [_rule(e) for e in (r.rules or [])],
     }
@@ -98,7 +121,7 @@ def redact_miss_report(r):
         "item_id": r.reported_item_id,
         "item": r.reported_item_label,
         "active_phase": r.active_phase,
-        "plugin_version": r.plugin_version,
+        "plugin_version": _version(r.plugin_version),
         "conditions_total": r.conditions_total,
         "conditions_failing": r.conditions_failing,
         "rule": r.rule,
@@ -121,16 +144,19 @@ def _after(request, name):
         return 0
 
 
-@require_GET
 def export_reports(request):
     """
     GET /api/ops/reports/?procedure_after=<id>&miss_after=<id>
 
     Up to MAX_ROWS new reports of each kind, oldest first. 404 when the token
-    is unset, missing or wrong (the endpoint does not confirm it exists).
+    is unset, missing or wrong, whatever the method; 405 only for a valid
+    token with a method other than GET.
     """
     if not token_ok(request.headers.get("Authorization", "")):
         raise Http404
+    if request.method != "GET":
+        return HttpResponseNotAllowed(["GET"])
+    known = frozenset(Procedure.objects.values_list("slug", flat=True))
     procedures = ProcedureReport.objects.filter(
         pk__gt=_after(request, "procedure_after")
     ).order_by("pk")[:MAX_ROWS]
@@ -138,7 +164,7 @@ def export_reports(request):
         pk__gt=_after(request, "miss_after")
     ).order_by("pk")[:MAX_ROWS]
     response = JsonResponse({
-        "procedure_reports": [redact_procedure_report(r) for r in procedures],
+        "procedure_reports": [redact_procedure_report(r, known) for r in procedures],
         "miss_reports": [redact_miss_report(r) for r in misses],
     })
     response["Cache-Control"] = "no-store"
