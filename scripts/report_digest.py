@@ -70,12 +70,19 @@ def render_procedure(r):
         f"- phase {code(r.get('flight_phase'))}, page {code(r.get('page'))}, "
         f"suggested {code(r.get('suggested'))}, last popup {code(r.get('last_popup'))}",
     ]
-    rules = r.get("rules") or []
-    shown = [x for x in rules if x.get("passes")]
-    lines.append(
-        f"- rules passing now: {', '.join(code(x.get('slug')) for x in shown) or 'none'}"
-    )
-    for entry in (r.get("popup_history") or [])[-3:]:
+    # Every show rule as the pilot's report saw it: the procedure that did not
+    # come up is exactly the one that is not "passing", so its failing
+    # conditions are the evidence.
+    for rule in r.get("rules") or []:
+        failing = [c for c in (rule.get("conditions") or []) if not c.get("pass", True)]
+        lines.append(
+            f"- rule {code(rule.get('slug'))}: "
+            f"{'passes' if rule.get('passes') else 'does not pass'}, "
+            f"items {code(rule.get('items_done'))}/{code(rule.get('items_total'))}"
+        )
+        for c in failing[:6]:
+            lines.append(f"  - failing: {condition_line(c)}")
+    for entry in (r.get("popup_history") or [])[-10:]:
         lines.append(f"- popup {code(entry.get('slug'))} at {code(entry.get('ts'))}")
         for c in (entry.get("conditions") or [])[:6]:
             lines.append(f"  - {condition_line(c)}")
