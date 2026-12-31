@@ -37,7 +37,12 @@ from django.db.models.deletion import Collector
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from .models import FlightSession, MaintenanceState
+from .models import (
+    FlightSession,
+    MaintenanceState,
+    ProcedureReport,
+    RuleMissReport,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +55,7 @@ class CleanupReport:
 
     flight_sessions_over_keep: int = 0
     flight_sessions_orphaned: int = 0
+    reports_expired: int = 0
     rows_deleted: dict[str, int] = field(default_factory=dict)
     log_files_deleted: int = 0
     expired_django_sessions: bool = False
@@ -66,6 +72,7 @@ class CleanupReport:
             f"the per-user limit",
             f"{prefix} {self.flight_sessions_orphaned} orphaned flight session(s)",
         ]
+        out.append(f"{prefix} {self.reports_expired} problem report(s) past their age limit")
         for model, count in sorted(self.rows_deleted.items()):
             out.append(f"  {prefix} {count} {model}")
         out.append(f"{prefix} {self.log_files_deleted} session log file(s)")
@@ -142,6 +149,15 @@ def _orphaned_sessions(orphan_days: int) -> list[int]:
     )
 
 
+def _expired_reports(report_days: int) -> dict:
+    """Problem reports older than report_days, by their own age, per model."""
+    cutoff = timezone.now() - timedelta(days=report_days)
+    return {
+        ProcedureReport: ProcedureReport.objects.filter(reported_at__lt=cutoff),
+        RuleMissReport: RuleMissReport.objects.filter(reported_at__lt=cutoff),
+    }
+
+
 def _count_session_logs(session_ids: set[int]) -> int:
     """How many log files a delete of these sessions would take. Reads nothing."""
     log_dir = _log_dir()
@@ -201,7 +217,11 @@ def _delete_session_logs(session_ids: set[int], orphan_days: int) -> int:
 
 
 def run_cleanup(
-    *, keep: int | None = None, orphan_days: int | None = None, dry_run: bool = False
+    *,
+    keep: int | None = None,
+    orphan_days: int | None = None,
+    report_days: int | None = None,
+    dry_run: bool = False,
 ) -> CleanupReport:
     """
     Delete what retention says is expired and report what went.
@@ -214,6 +234,9 @@ def run_cleanup(
     if orphan_days is None:
         orphan_days = getattr(settings, "CLEANUP_ORPHAN_DAYS", 30)
 
+    if report_days is None:
+        report_days = getattr(settings, "CLEANUP_REPORT_DAYS", 120)
+
     over_keep = _sessions_over_keep(keep)
     orphaned = _orphaned_sessions(orphan_days)
     doomed = set(over_keep) | set(orphaned)
@@ -223,6 +246,9 @@ def run_cleanup(
         flight_sessions_orphaned=len(orphaned),
         dry_run=dry_run,
     )
+
+    expired = _expired_reports(report_days)
+    report.reports_expired = sum(qs.count() for qs in expired.values())
 
     if dry_run:
         # Ask Django what the cascade is rather than listing the children by
@@ -259,6 +285,9 @@ def run_cleanup(
         report.rows_deleted = {
             label.split(".")[-1]: count for label, count in per_model.items()
         }
+    # Reports are kept by their own age, not with their flight (SET_NULL).
+    for qs in expired.values():
+        qs.delete()
 
     # Files after rows: if the delete fails the logs are still reachable from
     # the sessions they belong to.
