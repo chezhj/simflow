@@ -230,6 +230,8 @@ The bar shows what the sim reports now, never plan values (those are in the prof
 
 `GET /api/ops/reports/` returns `ProcedureReport` and `RuleMissReport` rows as redacted JSON for the weekly digest (a GitHub Action writes it to a public issue). Auth is `Authorization: Bearer $REPORT_EXPORT_TOKEN` (env / `.env`, at least 32 characters; unset, wrong or missing gives 404). Everything is an allow-list: a new model field or rule-evaluation key is not exported until added to `LEAF_KEYS` or the `redact_*` functions, and the session, user and exact time must never be. The aircraft position and FMC text are not sensitive (simulated flights). Client-typed text (`page`, `suggested`, `plugin_version`, string values) is validated or shortened before export. Paginate with `procedure_after` / `miss_after` (last id seen).
 
+The weekly **Report digest** workflow (`.github/workflows/report-digest.yml`, `scripts/report_digest.py`) fetches that export and opens one issue labelled `report-digest`. Repo secrets: `REPORT_EXPORT_URL` (the full `/api/ops/reports/` URL) and `REPORT_EXPORT_TOKEN`. Where it left off is the `<!-- report-digest procedure=N miss=M -->` marker at the end of the newest digest issue. The repo is public: the log gets counts only, and all report text is rendered inside code spans. Run it by hand with `dry_run` ticked first.
+
 ### Export (`checklist/export_view.py`)
 
 `ExportChecklistView` generates xChecklist-format `.txt` output from the DB — legacy feature, not part of the v2.0 redesign.

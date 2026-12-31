@@ -1,0 +1,47 @@
+name: Report digest
+
+# Once a week, fetch the redacted problem-report export from the live app and
+# open one issue with what is new. The repository is public: the run log gets
+# counts only (scripts/report_digest.py never prints report content), and the
+# only write permission is issues. Needs the repo secrets REPORT_EXPORT_URL
+# (https://<host>/api/ops/reports/) and REPORT_EXPORT_TOKEN, the same value as
+# REPORT_EXPORT_TOKEN in the server's .env.
+#
+# Manual run: Actions -> Report digest -> Run workflow. Tick dry_run first: it
+# fetches and counts but writes no issue.
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"   # Mondays 07:00 UTC
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Fetch and count only, write no issue"
+        type: boolean
+        default: true
+
+permissions:
+  issues: write
+
+concurrency:
+  group: report-digest
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Fetch and write the digest
+        env:
+          REPORT_EXPORT_URL: ${{ secrets.REPORT_EXPORT_URL }}
+          REPORT_EXPORT_TOKEN: ${{ secrets.REPORT_EXPORT_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+        run: python scripts/report_digest.py
