@@ -1,3 +1,9 @@
+## v2.22.1 (2026-12-31)
+
+### Fix
+
+- **checklist**: lower take-off config tick threshold to 0.15 (#132)
+
 ## v2.22.0 (2026-12-31)
 
 ### Feat
