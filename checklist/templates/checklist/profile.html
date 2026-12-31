@@ -71,13 +71,16 @@
         </div>
         <div class="ofp-cell">
           <div class="ofp-cell-label">Block Fuel</div>
-          <div class="ofp-cell-value">{% if sb_block_fuel %}{{ sb_block_fuel }} kg{% else %}—{% endif %}</div>
+          <div class="ofp-cell-value">{% if sb_block_fuel %}{{ sb_block_fuel }} {{ sb_fuel_unit }}{% else %}—{% endif %}</div>
         </div>
         <div class="ofp-cell">
           <div class="ofp-cell-label">FINRES+ALTN</div>
-          <div class="ofp-cell-value">{% if sb_finres_altn %}{{ sb_finres_altn }} kg{% else %}—{% endif %}</div>
+          <div class="ofp-cell-value">{% if sb_finres_altn %}{{ sb_finres_altn }} {{ sb_fuel_unit }}{% else %}—{% endif %}</div>
         </div>
       </div>
+      {% if plane_units_mismatch %}
+      <p class="simbrief-error">Aircraft FMC units are {{ plane_units_label }}, but this plan is in {{ plan_units_label }}. Set the FMC units to match the plan.</p>
+      {% endif %}
       {% endif %}
     </div>
   </div>

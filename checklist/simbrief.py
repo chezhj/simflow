@@ -24,17 +24,9 @@ from checklist.flightdata.providers import ofp as ofp_provider
 logger = logging.getLogger(__name__)
 
 # SimBrief states the plan's mass unit in params/units; 1 lb = 0.45359237 kg.
+# The value is kept in the plan's own unit; KG_PER_LB is only for comparing a
+# plan in lbs with a kg threshold.
 KG_PER_LB = 0.45359237
-
-
-def _to_kg(value, units):
-    """A SimBrief mass value in kg; lbs plans are converted, kgs is a no-op."""
-    if not value:
-        return None
-    mass = float(value)
-    if units == "lbs":
-        return round(mass * KG_PER_LB)
-    return int(mass)
 
 
 class SimBrief:
@@ -136,12 +128,12 @@ class SimBrief:
         self.plan_units = "lbs" if units == "lbs" else "kgs"
 
         block_str = root.findtext("fuel/plan_ramp")
-        self.block_fuel = _to_kg(block_str, self.plan_units)
+        self.block_fuel = int(float(block_str)) if block_str else None
 
         reserve_str = root.findtext("fuel/reserve")
         altn_str = root.findtext("fuel/alternate_burn")
-        reserve = _to_kg(reserve_str, self.plan_units) or 0
-        altn = _to_kg(altn_str, self.plan_units) or 0
+        reserve = int(float(reserve_str)) if reserve_str else 0
+        altn = int(float(altn_str)) if altn_str else 0
         self.finres_altn = reserve + altn if (reserve_str or altn_str) else None
 
         # Token values for check-item chips. Must never break the fields above.

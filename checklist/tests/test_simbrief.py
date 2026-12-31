@@ -251,7 +251,7 @@ class TestSimBriefHeaders(unittest.TestCase):
 
 
 class TestPlanUnits(unittest.TestCase):
-    """SimBrief.parse_xml keeps params/units and converts mass values to kg."""
+    """SimBrief.parse_xml keeps params/units and the plan's own mass values."""
 
     @staticmethod
     def _parse(units, block_ramp, reserve, alternate_burn):
@@ -280,11 +280,11 @@ class TestPlanUnits(unittest.TestCase):
         self.assertEqual(simbrief.block_fuel, 6500)
         self.assertEqual(simbrief.finres_altn, 1500)
 
-    def test_lbs_plan_is_converted_to_kg(self):
+    def test_lbs_plan_keeps_the_values(self):
         simbrief = self._parse("lbs", "13228", "2646", "661")
         self.assertEqual(simbrief.plan_units, "lbs")
-        self.assertEqual(simbrief.block_fuel, 6000)
-        self.assertEqual(simbrief.finres_altn, 1500)
+        self.assertEqual(simbrief.block_fuel, 13228)
+        self.assertEqual(simbrief.finres_altn, 3307)
 
     def test_missing_units_assume_kgs(self):
         simbrief = self._parse("", "6500", "1200", "300")

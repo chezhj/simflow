@@ -1348,6 +1348,26 @@ class TestCenterTanksFollowThePlan(TestCase):
         self.assertFalse(self.active(7800))
         self.assertFalse(self.active(6200))
 
+    def test_lbs_plan_uses_the_plan_unit_for_the_threshold(self):
+        self.assertFalse(
+            self.center.id
+            in _resolve_active_ids(
+                selected_attr_ids=[],
+                ofp_attr_ids=set(),
+                block_fuel=13228,
+                plan_units="lbs",
+            )
+        )
+        self.assertTrue(
+            self.center.id
+            in _resolve_active_ids(
+                selected_attr_ids=[],
+                ofp_attr_ids=set(),
+                block_fuel=18000,
+                plan_units="lbs",
+            )
+        )
+
 
 class TestCenterTanksOnStartOfFlight(TestCase):
     """Starting a flight seeds CenterTanks from the cached plan's block fuel."""
@@ -1399,7 +1419,7 @@ _LBS_PLAN_XML = (
 
 
 class TestLbsPlanUnits(TestCase):
-    """A plan in lbs reaches the session and FlightInfo in kg."""
+    """A plan in lbs keeps the plan's values in the session; legacy kg columns stay kg."""
 
     def setUp(self):
         self.center = Attribute.objects.create(
@@ -1407,16 +1427,20 @@ class TestLbsPlanUnits(TestCase):
         )
 
     @patch("checklist.simbrief.requests.get")
-    def test_lbs_plan_is_cached_in_kg_and_keeps_center_tanks_off(self, mock_get):
+    def test_lbs_plan_is_cached_in_lbs_and_keeps_center_tanks_off(self, mock_get):
         mock_get.return_value.content = _LBS_PLAN_XML.encode()
         response = self.client.post(
             "/", {"action": "get_plan", "simbrief_id": "12345"}
         )
         self.assertEqual(response.status_code, 302)
         session = self.client.session
-        self.assertEqual(session["sb_block_fuel"], 6000)
-        self.assertEqual(session["sb_finres_altn"], 1500)
+        self.assertEqual(session["sb_block_fuel"], 13228)
+        self.assertEqual(session["sb_finres_altn"], 3307)
         self.assertEqual(session["sb_plan_units"], "lbs")
+
+        page = self.client.get("/")
+        self.assertContains(page, "13228 lb")
+        self.assertContains(page, "3307 lb")
 
         self.client.post("/", {"action": "start_checklist"})
         flight_session = FlightSession.objects.get(
@@ -1430,6 +1454,40 @@ class TestLbsPlanUnits(TestCase):
         info = FlightInfo.objects.get(flight_session=flight_session)
         self.assertEqual(info.block_fuel_kg, 6000)
         self.assertEqual(info.plan_units, "lbs")
+
+
+class TestPlaneUnitsCheck(TestCase):
+    """The profile warns when the aircraft FMC units disagree with the plan."""
+
+    def setUp(self):
+        from datetime import datetime, timezone
+
+        self.fs = FlightSession.objects.create(
+            last_plugin_contact=datetime.now(tz=timezone.utc),
+            last_datarefs={"laminar/B738/FMS/fmc_units": 0},
+        )
+        session = self.client.session
+        session["flight_session_key"] = self.fs.session_key
+        session["sb_origin"] = "EHAM"
+        session["sb_plan_units"] = "lbs"
+        session.save()
+
+    def test_warns_when_fmc_units_disagree_with_plan(self):
+        response = self.client.get("/")
+        self.assertTrue(response.context["plane_units_mismatch"])
+        self.assertContains(response, "Aircraft FMC units are KGS")
+
+    def test_no_warning_when_units_match(self):
+        session = self.client.session
+        session["sb_plan_units"] = "kgs"
+        session.save()
+        response = self.client.get("/")
+        self.assertFalse(response.context["plane_units_mismatch"])
+
+    def test_no_warning_without_fmc_units_reading(self):
+        FlightSession.objects.filter(pk=self.fs.pk).update(last_datarefs={})
+        response = self.client.get("/")
+        self.assertFalse(response.context["plane_units_mismatch"])
 
 
 class TestProfileKeepsPilotTemperatureChoice(TestCase):

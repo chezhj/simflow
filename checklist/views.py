@@ -14,7 +14,7 @@ from django.views import generic
 from django.views.decorators.http import require_POST
 
 from checklist.maintenance import run_cleanup_if_due
-from checklist.simbrief import SimBrief
+from checklist.simbrief import KG_PER_LB, SimBrief
 
 from . import flight_phase
 from .flight_session import forget_flight_session, get_active_flight_session
@@ -158,12 +158,15 @@ def _get_user_default_ids(user_profile) -> set[int]:
 
 
 # The wing tanks hold this much; any block fuel above it goes into the center tank.
-# In kg. SimBrief converts a plan in lbs to kg before it reaches the session.
+# In kg. The plan's own unit is used for the comparison, so an lbs plan is not
+# compared with a kg capacity.
 WING_TANK_CAPACITY = 7800
 _CENTER_TANKS_TITLE = "CenterTanks"
+_FMC_UNITS_DATAREF = "laminar/B738/FMS/fmc_units"
+_FMC_UNITS = {0: "kgs", 1: "lbs"}
 
 
-def _center_tanks_needed(block_fuel) -> bool:
+def _center_tanks_needed(block_fuel, plan_units="kgs") -> bool:
     """
     Whether the center tank is used. Decided by the SimBrief plan (block fuel above
     what the wings hold). With no plan, or no readable block fuel, it is assumed
@@ -172,13 +175,31 @@ def _center_tanks_needed(block_fuel) -> bool:
     """
     if not isinstance(block_fuel, (int, float)) or block_fuel <= 0:
         return True
+    if plan_units == "lbs":
+        return block_fuel > WING_TANK_CAPACITY / KG_PER_LB
     return block_fuel > WING_TANK_CAPACITY
+
+
+def _plane_plan_units(flight_session):
+    """The FMC weight-unit setting reported by the plugin, or None."""
+    if flight_session is None:
+        return None
+    datarefs = flight_session.last_datarefs or {}
+    value = datarefs.get(_FMC_UNITS_DATAREF)
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return None
+    return _FMC_UNITS.get(int(round(value)))
 
 
 def _resolve_active_ids(
     selected_attr_ids: list[int],
     ofp_attr_ids: set[int],
     block_fuel=None,
+    plan_units="kgs",
 ) -> set[int]:
     """
     Compute the final set of active attribute IDs.
@@ -206,7 +227,7 @@ def _resolve_active_ids(
     says the wing tanks are enough (see ``_center_tanks_needed``).
     """
     active = set(selected_attr_ids)
-    center_needed = _center_tanks_needed(block_fuel)
+    center_needed = _center_tanks_needed(block_fuel, plan_units)
     for attr in Attribute.objects.filter(show=False):
         if attr.live_rule_mode:
             continue  # plugin-driven: starts OFF, activated by live_rule evaluation
@@ -251,10 +272,13 @@ def _update_session_attributes(
     ofp_attr_ids: set[int],
     user_default_ids: set[int],
     block_fuel=None,
+    plan_units="kgs",
 ) -> None:
     """Apply attribute form choices to an existing FlightSession in-place."""
     selected_set = set(selected_attr_ids)
-    active_ids = _resolve_active_ids(selected_attr_ids, ofp_attr_ids, block_fuel)
+    active_ids = _resolve_active_ids(
+        selected_attr_ids, ofp_attr_ids, block_fuel=block_fuel, plan_units=plan_units
+    )
     for attr in Attribute.objects.all():
         is_active = attr.id in active_ids
         if attr.id in ofp_attr_ids:
@@ -282,17 +306,25 @@ def _flight_info_defaults(simbrief_data: dict) -> dict:
         oat = int(float(simbrief_data.get("temp", "").replace("°C", "").strip() or 0))
     except ValueError:
         oat = None
+    plan_units = simbrief_data.get("plan_units")
+    if plan_units not in ("kgs", "lbs"):
+        plan_units = "kgs"
+
+    def to_kg(value):
+        """The legacy *_kg columns stay kg; the plan itself stays in plan_units."""
+        if value is None:
+            return None
+        return round(value * KG_PER_LB) if plan_units == "lbs" else value
+
     return {
         "origin_icao": simbrief_data.get("origin", ""),
         "destination_icao": simbrief_data.get("destination", ""),
         "departure_runway": simbrief_data.get("runway", ""),
         "flaps_setting": simbrief_data.get("flaps", ""),
         "callsign": simbrief_data.get("callsign", ""),
-        "block_fuel_kg": simbrief_data.get("block_fuel"),
-        "finres_altn_kg": simbrief_data.get("finres_altn"),
-        "plan_units": simbrief_data.get("plan_units")
-        if simbrief_data.get("plan_units") in ("kgs", "lbs")
-        else "kgs",
+        "block_fuel_kg": to_kg(simbrief_data.get("block_fuel")),
+        "finres_altn_kg": to_kg(simbrief_data.get("finres_altn")),
+        "plan_units": plan_units,
         "oat": oat,
         "ofp_loaded": True,
         "ofp": simbrief_data.get("ofp") or {},
@@ -309,6 +341,7 @@ def _create_flight_session(
     pilot_function: str,
     active_phase: str = "",
     block_fuel=None,
+    plan_units="kgs",
 ) -> FlightSession:
     """
     Create a FlightSession with FlightSessionAttribute rows (one per Attribute)
@@ -325,7 +358,9 @@ def _create_flight_session(
 
     # Resolve the active attribute set up front so the flow-mode preference can be
     # snapshotted onto the session at creation (stable for the whole flight).
-    active_ids = _resolve_active_ids(selected_attr_ids, ofp_attr_ids, block_fuel)
+    active_ids = _resolve_active_ids(
+        selected_attr_ids, ofp_attr_ids, block_fuel=block_fuel, plan_units=plan_units
+    )
 
     session = FlightSession.objects.create(
         user_profile=user_profile,
@@ -453,6 +488,7 @@ def profile_view(request):
         selected_ids = [int(x) for x in request.POST.getlist("attributes")]
         ofp_ids = set(request.session.get("sb_derived_attribs", []))
         block_fuel = request.session.get("sb_block_fuel")
+        plan_units = request.session.get("sb_plan_units", "kgs")
 
         dual_mode = "dual_mode" in request.POST
         if dual_mode:
@@ -509,7 +545,8 @@ def profile_view(request):
                     selected_ids,
                     ofp_ids,
                     user_default_ids,
-                    block_fuel,
+                    block_fuel=block_fuel,
+                    plan_units=plan_units,
                 )
                 if (
                     existing_session.pilot_role != pilot_role
@@ -554,6 +591,7 @@ def profile_view(request):
             pilot_role=pilot_role,
             pilot_function=pilot_function,
             block_fuel=block_fuel,
+            plan_units=plan_units,
         )
 
         # Housekeeping, at most once a day across all workers and never able
@@ -624,6 +662,17 @@ def profile_view(request):
     temp_source = "simbrief" if request.session.get("sb_temp") else ""
     temp_value = None
 
+    plan_units = request.session.get("sb_plan_units")
+    if plan_units not in ("kgs", "lbs"):
+        plan_units = "kgs"
+    plane_units = _plane_plan_units(active_flight_session)
+    plane_units_mismatch = bool(
+        request.session.get("sb_origin")
+        and plane_units
+        and plane_units != plan_units
+    )
+    unit_labels = {"kgs": "KGS", "lbs": "LBS"}
+
     # Pre-checked attribute IDs.
     # OFP-derived IDs are applied when a plan was just loaded; after that the
     # session's own state wins so a pilot's override is not undone on every visit.
@@ -666,6 +715,10 @@ def profile_view(request):
         "sb_callsign": request.session.get("sb_callsign", ""),
         "sb_block_fuel": request.session.get("sb_block_fuel"),
         "sb_finres_altn": request.session.get("sb_finres_altn"),
+        "sb_fuel_unit": "lb" if plan_units == "lbs" else "kg",
+        "plane_units_mismatch": plane_units_mismatch,
+        "plane_units_label": unit_labels.get(plane_units, ""),
+        "plan_units_label": unit_labels[plan_units],
         "sb_error": request.session.get("sb_error", ""),
         "ofp_derived_ids": ofp_derived_ids,
         "user_default_ids": user_default_ids,

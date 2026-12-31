@@ -731,6 +731,11 @@ def plugin_state(request):
         )
     )
 
+    # Once a flight plan is on the session, stream the FMC weight-unit setting
+    # so the profile page can compare it with the plan's params/units.
+    if hasattr(session, "flight_info"):
+        watch.append("laminar/B738/FMS/fmc_units")
+
     # Always stream show_rule datarefs so conditional procedures can unlock
     # at any point during flight, not only when the current gate is clear.
     for proc in Procedure.objects.exclude(show_rule=None):
