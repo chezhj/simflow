@@ -28,6 +28,7 @@
     <div id="js-config" hidden
          data-poll-interval-ms="{{ poll_interval_ms|default:750 }}"
          data-url-poll="{% url 'checklist:api_poll' %}"
+         data-url-start="{% url 'checklist:start' %}"
          data-url-check="{% url 'checklist:api_check' %}"
          data-url-uncheck="{% url 'checklist:api_uncheck' %}"
          data-url-attr-transition="{% url 'checklist:api_attribute_transition' %}"

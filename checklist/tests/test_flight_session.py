@@ -5,6 +5,8 @@
 
 from datetime import timedelta
 
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
@@ -199,3 +201,92 @@ class TestOnlyUseCountsAsActivity(_Base):
         data = self._client().get("/api/poll/").json()
         self.assertFalse(data["sim_connected"])
         self.assertFalse(FlightSession.objects.get(pk=self.flight.pk).is_active)
+
+
+class TestEndedFlightLeavesNoStaleState(_Base):
+    """After a flight ended on its own, the browser must not carry its plan."""
+
+    def _seed_browser(self, client):
+        session = client.session
+        session["flight_session_key"] = self.flight.session_key
+        session["sb_origin"] = "EHAM"
+        session["sb_destination"] = "LOWI"
+        session["sb_derived_attribs"] = [1, 2]
+        session["sb_simbrief_id"] = "12345"
+        session["dual_mode"] = True
+        session["pilot_role"] = "PF"
+        session["captain_role"] = "C"
+        session.save()
+
+    def _expire(self):
+        FlightSession.objects.filter(pk=self.flight.pk).update(
+            last_activity=timezone.now() - timedelta(hours=13)
+        )
+
+    def test_idle_timeout_clears_the_cached_plan_and_crew_keys(self):
+        client = self._client()
+        self._seed_browser(client)
+        self._expire()
+        client.get(reverse("checklist:idle"))
+        for key in ("flight_session_key", "sb_origin", "sb_destination",
+                    "sb_derived_attribs", "dual_mode", "pilot_role", "captain_role"):
+            self.assertNotIn(key, client.session, key)
+
+    def test_the_simbrief_id_is_kept_so_the_plan_can_be_fetched_again(self):
+        client = self._client()
+        self._seed_browser(client)
+        self._expire()
+        client.get(reverse("checklist:idle"))
+        self.assertEqual(client.session["sb_simbrief_id"], "12345")
+
+    def test_flight_ended_on_another_device_clears_this_device_too(self):
+        phone = self._client()
+        self._seed_browser(phone)
+        laptop = self._client()
+        laptop.post(reverse("checklist:start"), {"action": "new_flight"})
+        phone.get(reverse("checklist:idle"))
+        self.assertNotIn("sb_origin", phone.session)
+        self.assertNotIn("flight_session_key", phone.session)
+
+    def test_a_plan_cached_before_any_flight_is_left_alone(self):
+        client = self._client()
+        FlightSession.objects.all().delete()
+        session = client.session
+        session["sb_origin"] = "EHAM"
+        session.save()
+        client.get(reverse("checklist:idle"))
+        self.assertEqual(client.session["sb_origin"], "EHAM")
+
+    @patch("checklist.views.SimBrief")
+    def test_setup_page_after_expiry_fetches_a_fresh_plan(self, sb_cls):
+        sb = sb_cls.return_value
+        sb.fetch_data.return_value = True
+        sb.origin, sb.destination = "LOWI", "EHAM"
+        sb.runway = sb.temperature = sb.flap_setting = sb.bleed_setting = ""
+        sb.callsign, sb.block_fuel, sb.finres_altn = "", None, None
+        sb.error_message = None
+        client = self._client()
+        self._seed_browser(client)
+        self._expire()
+        resp = client.get(reverse("checklist:start"))
+        self.assertEqual(resp.status_code, 200)
+        sb_cls.assert_called_once_with("12345")
+        self.assertEqual(client.session["sb_origin"], "LOWI")
+
+
+class TestPollReportsAnEndedFlight(_Base):
+    def test_poll_says_the_flight_is_active(self):
+        data = self._client().get("/api/poll/").json()
+        self.assertTrue(data["flight_active"])
+
+    def test_poll_says_the_flight_ended_after_the_timeout(self):
+        FlightSession.objects.filter(pk=self.flight.pk).update(
+            last_activity=timezone.now() - timedelta(hours=13)
+        )
+        data = self._client().get("/api/poll/").json()
+        self.assertFalse(data["flight_active"])
+
+    def test_poll_says_the_flight_ended_after_end_session(self):
+        tab, other = self._client(), self._client()
+        other.post(reverse("checklist:start"), {"action": "new_flight"})
+        self.assertFalse(tab.get("/api/poll/").json()["flight_active"])

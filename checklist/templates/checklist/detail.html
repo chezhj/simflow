@@ -827,6 +827,13 @@
                                   {cache: 'no-store'});
             var data = await res.json();
 
+            /* The flight ended (idle timeout, or ended on another device): this
+               page has nothing left to show, so go to the setup page. */
+            if (SimFlow.flightEnded(data)) {
+                window.location.href = CFG.urls.start;
+                return;
+            }
+
             if (window.applyPluginUpdate) { window.applyPluginUpdate(data); }
 
             /* Drop a response that lost the race. setInterval fires whether or not

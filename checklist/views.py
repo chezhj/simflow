@@ -17,7 +17,11 @@ from checklist.maintenance import run_cleanup_if_due
 from checklist.simbrief import SimBrief
 
 from . import flight_phase
-from .flight_session import forget_flight_session, get_active_flight_session
+from .flight_session import (
+    FLIGHT_SESSION_KEYS,
+    forget_flight_session,
+    get_active_flight_session,
+)
 from .flightdata.render import render_info
 from .flightdata.panel import flight_panel
 from .flightdata.catalogue import TOKENS
@@ -583,6 +587,10 @@ def profile_view(request):
     # Session-cached SimBrief ID overrides profile (user typed a different one)
     simbrief_id = request.session.get("sb_simbrief_id", simbrief_id)
 
+    # Resolve the flight first: a flight that ended on its own clears the cached
+    # plan here, and the fetch below must then see it gone.
+    active_flight_session = get_active_flight_session(request)
+
     # Auto-fetch OFP on first visit when none is cached yet
     if simbrief_id and not request.session.get("sb_origin"):
         _fetch_and_cache_simbrief(request, simbrief_id)
@@ -611,7 +619,6 @@ def profile_view(request):
     user_default_ids = _get_user_default_ids(user_profile)
 
     # Check for an active flight session
-    active_flight_session = get_active_flight_session(request)
 
     # Where the temperature band comes from: "sim" while connected, else the plan.
     # The page itself shows both values (temp_info), so the pilot can compare.
@@ -721,26 +728,9 @@ def _get_simbrief_session_data(request) -> dict | None:
 
 
 # All session keys that belong to a flight — cleared on reset, never on logout.
-_FLIGHT_SESSION_KEYS = [
-    "flight_session_key",
-    "dual_mode",
-    "pilot_role",
-    "captain_role",
-    "sb_origin",
-    "sb_destination",
-    "sb_runway",
-    "sb_temp",
-    "sb_flaps",
-    "sb_bleed",
-    "sb_callsign",
-    "sb_block_fuel",
-    "sb_finres_altn",
-    "sb_ofp",
-    "sb_derived_attribs",
-    "sb_derived_fresh",
-    "sb_simbrief_id",
-    "sb_error",
-]
+# An explicit New flight / Clear also drops the typed SimBrief id (it then falls
+# back to the profile's); an idle timeout keeps it, see flight_session.py.
+_FLIGHT_SESSION_KEYS = FLIGHT_SESSION_KEYS + ["sb_simbrief_id"]
 
 
 def _deactivate_current_session(request):

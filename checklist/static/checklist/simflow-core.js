@@ -104,6 +104,7 @@
                 uncheck:        d.urlUncheck || '',
                 attrTransition: d.urlAttrTransition || '',
                 reportProcedure: d.urlReportProcedure || '',
+                start:          d.urlStart || '',
             },
         };
     }
@@ -132,6 +133,16 @@
                   ' \u2014 the checklist cannot follow the sim until it is updated'
                 : 'A newer xFlow plugin is available' + suffix,
         };
+    }
+
+    /**
+     * True when a poll response says the flight this page belongs to has ended
+     * (idle timeout, or ended from another device). Only an explicit `false`
+     * counts: an error body or an older server without the field must never
+     * send the pilot away from a running checklist.
+     */
+    function flightEnded(data) {
+        return !!data && typeof data === 'object' && data.flight_active === false;
     }
 
     /**
@@ -183,6 +194,7 @@
         config: config,
         RECONNECT_GRACE: RECONNECT_GRACE,
         pluginUpdateNotice: pluginUpdateNotice,
+        flightEnded: flightEnded,
         summarizeTransition: summarizeTransition,
         transitionDecisions: transitionDecisions,
         DEFAULT_POLL_INTERVAL_MS: DEFAULT_POLL_INTERVAL_MS,
