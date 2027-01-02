@@ -1,3 +1,18 @@
+## v2.23.0 (2027-01-02)
+
+### Feat
+
+- **rules**: expose flight phase to rules as a dataref (#143)
+
+### Fix
+
+- **rules**: show cruise entry near the fmc cruise altitude (#148)
+- **session**: show route and crew from the flight, not the browser (#146)
+- **session**: clear old plan and close open pages when flight ends (#142)
+- **content**: fix ovht typo and tat test rule (#141)
+- **content**: use takeoff_config_warn for take-off config tests (#140)
+- **content**: make cruise entry appear, reject unknown operators (#138)
+
 ## v2.22.1 (2026-12-31)
 
 ### Fix
