@@ -33,7 +33,12 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Callable, Optional
 
-from .rules import collect_datarefs, evaluate_rule
+from .rules import (
+    PHASE_DATAREF,
+    PHASE_ORDER_DATAREF,
+    collect_datarefs,
+    evaluate_rule,
+)
 
 # ── Phases ────────────────────────────────────────────────────────────────────
 
@@ -50,6 +55,27 @@ class Phase(str, Enum):
     LANDING = "landing"
     TAXI_IN = "taxi_in"
     ON_BLOCK = "on_block"
+
+
+def rule_state(snapshot: dict, phase_state) -> dict:
+    """
+    The snapshot plus the pseudo-datarefs rules can use for the flight phase.
+
+    phase_state is the persisted FlightSession.flight_phase_state (or a
+    PhaseState). Without a classified phase nothing is added, so a rule on the
+    phase does not match, like any missing dataref. The order number is not
+    monotonic in a go-around (approach or landing back to climb).
+    """
+    if not isinstance(phase_state, PhaseState):
+        phase_state = PhaseState.from_dict(phase_state)
+    phase = phase_state.phase
+    if phase is None:
+        return snapshot
+    return {
+        **snapshot,
+        PHASE_DATAREF: phase.value,
+        PHASE_ORDER_DATAREF: PHASE_ORDER.index(phase),
+    }
 
 
 GROUND, RUNWAY, AIRBORNE = "ground", "runway", "airborne"

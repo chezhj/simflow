@@ -10,6 +10,7 @@ together with the current state of every show rule.
 
 from datetime import datetime, timezone
 
+from . import flight_phase
 from .models import FlightItemState, Procedure, ProcedureReport
 from .phase import DONE_STATUSES, active_attribute_ids, visible_items
 from .rules import collect_leaf_evaluations, evaluate_rule
@@ -63,7 +64,9 @@ def create_report(session, source, page="", plugin_version="", suggested=""):
     is not None.
     """
     now = datetime.now(tz=timezone.utc)
-    datarefs = session.last_datarefs
+    datarefs = flight_phase.rule_state(
+        session.last_datarefs, session.flight_phase_state
+    )
     history = session.popup_history or []
     last = history[-1] if history else {}
     return ProcedureReport.objects.create(
