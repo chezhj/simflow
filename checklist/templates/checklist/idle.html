@@ -310,6 +310,13 @@
             var res  = await fetch(CFG.urls.poll + '?since=' + lastPoll, {cache: 'no-store'});
             var data = await res.json();
 
+            /* The flight ended (idle timeout, or ended on another device): this
+               page has nothing left to show, so go to the setup page. */
+            if (SimFlow.flightEnded(data)) {
+                window.location.href = CFG.urls.start;
+                return;
+            }
+
             if (window.applyPluginUpdate) { window.applyPluginUpdate(data); }
 
             /* Ignore a reply overtaken by a newer one (see detail.html). */

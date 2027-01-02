@@ -68,7 +68,15 @@ def poll_view(request):
     session = _get_flight_session(request, touch=False)
     if session is None:
         return JsonResponse(
-            {"checked_items": [], "sim_connected": False, "last_seen": 0, "server_time": server_time}
+            {
+                "checked_items": [],
+                "sim_connected": False,
+                "last_seen": 0,
+                "server_time": server_time,
+                # The pages poll only while in a flight: this tells an open tab
+                # its flight ended (idle, or ended on another device).
+                "flight_active": False,
+            }
         )
 
     try:
@@ -256,6 +264,7 @@ def poll_view(request):
             settings.PLUGIN_DOWNLOAD_URL if plugin_status != "ok" else ""
         ),
         "sim_connected": sim_connected,
+        "flight_active": True,
         "sim_initializing": sim_initializing,
         # Temperature to show in the header and the info card: the sim's while
         # connected, else the SimBrief plan's. Same rule as the page render.

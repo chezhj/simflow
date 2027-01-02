@@ -8,6 +8,9 @@ flying and starting one there silently ended it. A signed-in user is therefore
 resolved through the account; the cookie key remains only for anonymous use and
 for a flight started anonymously before signing in.
 
+When the flight a browser was on has ended, the browser's copy of it (key, crew
+roles, cached SimBrief plan) is cleared on the next lookup, as "New flight" does.
+
 A flight that nobody touched for ``FLIGHT_SESSION_IDLE_HOURS`` is over: it is
 deactivated the next time anyone looks it up. "Touched" is ``last_activity``,
 stamped here by browser requests and by the plugin's posts.
@@ -23,6 +26,29 @@ from .models import FlightSession
 
 # A browser polls every 1.5 s; one write a minute is plenty against a 12 h limit.
 TOUCH_INTERVAL = timedelta(seconds=60)
+
+# Everything a browser remembers about a flight. Cleared when the flight ends,
+# never on logout. ``sb_simbrief_id`` is deliberately not in the list: it is the
+# pilot's own input, and the setup page needs it to fetch the next plan.
+FLIGHT_SESSION_KEYS = [
+    "flight_session_key",
+    "dual_mode",
+    "pilot_role",
+    "captain_role",
+    "sb_origin",
+    "sb_destination",
+    "sb_runway",
+    "sb_temp",
+    "sb_flaps",
+    "sb_bleed",
+    "sb_callsign",
+    "sb_block_fuel",
+    "sb_finres_altn",
+    "sb_ofp",
+    "sb_derived_attribs",
+    "sb_derived_fresh",
+    "sb_error",
+]
 
 _CACHE_ATTR = "_active_flight_session"
 _TOUCHED_ATTR = "_active_flight_session_touched"
@@ -117,10 +143,21 @@ def get_active_flight_session(request, touch=True):
         found = None
     if found is not None:
         sync_crew_state(request, found)
+    elif session_key:
+        # The flight this browser was on is over (idle, or ended from another
+        # device). Forget it and its plan, so the setup page fetches a fresh one
+        # instead of building the next flight from yesterday's.
+        clear_flight_state(request)
     setattr(request, _CACHE_ATTR, found)
     if touch:
         _touch(request, found)
     return found
+
+
+def clear_flight_state(request):
+    """Remove this browser's memory of a flight: key, crew roles, cached plan."""
+    for key in FLIGHT_SESSION_KEYS:
+        request.session.pop(key, None)
 
 
 def forget_flight_session(request):

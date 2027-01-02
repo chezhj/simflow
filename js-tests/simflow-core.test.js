@@ -167,3 +167,17 @@ test('transitionDecisions gives every prompt the same answer', () => {
     assert.deepEqual(SimFlow.transitionDecisions(prompts, false),
         [{attr_id: 7, accepted: false}, {attr_id: 9, accepted: false}]);
 });
+
+test('flightEnded is true only for an explicit flight_active false', () => {
+    assert.equal(SimFlow.flightEnded({ flight_active: false }), true);
+    assert.equal(SimFlow.flightEnded({ flight_active: true }), false);
+    // Older server, error body, or nothing at all: stay on the page.
+    for (const data of [{}, { detail: 'error' }, null, undefined, 'x', { flight_active: 0 }]) {
+        assert.equal(SimFlow.flightEnded(data), false);
+    }
+});
+
+test('readConfig carries the setup page url', () => {
+    assert.equal(SimFlow.readConfig({ dataset: { urlStart: '/' } }).urls.start, '/');
+    assert.equal(SimFlow.readConfig({ dataset: {} }).urls.start, '');
+});
