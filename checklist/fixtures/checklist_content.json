@@ -5,8 +5,8 @@
     "fields": {
       "name": "Boeing 737-800",
       "icao_code": "B738",
-      "content_version": "1.12.6",
-      "release_notes": "- Typo fixed: the OVHT TEST item now says Wing-Body OVERHEAT Light (was OVERHEAD).\n- TAT Test now ticks when the test button is held (tat_test_pos = 1); the old rule needed a value above 1 and never fired.\n- The take-off config tests (Flight deck preparation: Thrust Levers, and Before Takeoff: Throttle above 40%) now read the take-off configuration warning itself (takeoff_config_warn, 1 when the warning sounds) instead of the annunciator brightness, which was read too dim to tick.",
+      "content_version": "1.12.7",
+      "release_notes": "- Cruise Entry now pops up when the actual altitude is within 1000 ft of the FMC cruise altitude (it needed a climb of more than 200 fpm, which is gone at level-off).\n- Typo fixed: the OVHT TEST item now says Wing-Body OVERHEAT Light (was OVERHEAD).\n- TAT Test now ticks when the test button is held (tat_test_pos = 1); the old rule needed a value above 1 and never fired.\n- The take-off config tests (Flight deck preparation: Thrust Levers, and Before Takeoff: Throttle above 40%) now read the take-off configuration warning itself (takeoff_config_warn, 1 when the warning sounds) instead of the annunciator brightness, which was read too dim to tick.",
       "updated_at": "2026-12-31T09:45:22.462327Z",
       "phase_signals": {
         "ground_speed_kt": {
@@ -7947,9 +7947,10 @@
             "tolerance": 2000
           },
           {
-            "dataref": "sim/flightmodel/position/vh_ind_fpm",
-            "op": "gt",
-            "value": 200
+            "dataref": "sim/cockpit2/gauges/indicators/altitude_ft_pilot",
+            "op": "abs_diff_lte",
+            "ref": "laminar/B738/autopilot/fmc_cruise_alt",
+            "tolerance": 1000
           },
           {
             "dataref": "laminar/b738/fmodpack/played_cruise_msg",
