@@ -147,7 +147,9 @@ def get_datarefs(session) -> dict:
     on which worker served it — visible as warn rows flickering on and off at the
     poll rate whenever a rule matched a value the stale snapshot still held.
     """
-    return session.last_datarefs or {}
+    return flight_phase.rule_state(
+        session.last_datarefs or {}, session.flight_phase_state
+    )
 
 # Last gate item pk per session — used to detect gate changes for logging.
 #
@@ -528,6 +530,10 @@ def plugin_state(request):
         updates["flight_phase_state"] = flight_state
     FlightSession.objects.filter(pk=session.pk).update(**updates)
     session.last_datarefs = datarefs
+    # Rules see the phase of this very tick. The stored snapshot stays as posted.
+    datarefs = flight_phase.rule_state(
+        datarefs, flight_state if flight_state is not None else session.flight_phase_state
+    )
 
     newly_checked = []
     newly_skipped = []
@@ -833,7 +839,7 @@ def plugin_report_miss(request):
             {"detail": "No dataref state cached for this session."},
             status=422,
         )
-    datarefs = session.last_datarefs
+    datarefs = get_datarefs(session)
 
     rule = target_item.auto_check_rule
     leaf_evals = collect_leaf_evaluations(rule, datarefs) if rule else []

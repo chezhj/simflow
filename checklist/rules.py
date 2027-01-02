@@ -4,6 +4,13 @@ import math
 
 _EARTH_RADIUS_M = 6_371_000
 
+# Pseudo-datarefs: values the server computes and adds to the rule state. They
+# are not X-Plane datarefs, so the plugin must never be asked to read them
+# (collect_datarefs leaves them out). See flight_phase.rule_state.
+PHASE_DATAREF = "simflow/flight_phase"              # "climb", ... (eq / neq / in / not_in)
+PHASE_ORDER_DATAREF = "simflow/flight_phase_order"  # 0 = stand ... 10 = on_block (gt / gte / lt / lte)
+PSEUDO_DATAREFS = frozenset({PHASE_DATAREF, PHASE_ORDER_DATAREF})
+
 
 def _haversine_meters(lat1, lon1, lat2, lon2):
     R = _EARTH_RADIUS_M
@@ -126,18 +133,23 @@ def _eval_corridor(rule, state):
 
 def collect_datarefs(rule: dict) -> list:
     """
-    Return all dataref paths referenced in a rule dict.
+    Return all dataref paths the plugin has to read for a rule dict.
     May contain duplicates — callers should deduplicate as needed.
+    Pseudo-datarefs (PSEUDO_DATAREFS) are computed by the server and left out.
     """
+    return [p for p in _referenced_paths(rule) if p not in PSEUDO_DATAREFS]
+
+
+def _referenced_paths(rule: dict) -> list:
     if "all" in rule:
         result = []
         for r in rule["all"]:
-            result.extend(collect_datarefs(r))
+            result.extend(_referenced_paths(r))
         return result
     if "any" in rule:
         result = []
         for r in rule["any"]:
-            result.extend(collect_datarefs(r))
+            result.extend(_referenced_paths(r))
         return result
     if "fmc_line" in rule:
         return [rule["fmc_line"]]
@@ -164,6 +176,8 @@ _OPS = {
     "gte": lambda a, v: a >= v,
     "lt":  lambda a, v: a <  v,
     "lte": lambda a, v: a <= v,
+    "in":     lambda a, v: a in v,
+    "not_in": lambda a, v: a not in v,
 }
 
 
@@ -210,7 +224,33 @@ def rule_problems(rule, path="rule") -> list:
         problems.append(f"{path}: unknown operator {op!r} (known: {known})")
     if not rule.get("dataref"):
         problems.append(f"{path}: a comparison needs a dataref")
+    if op in ("in", "not_in") and (
+        "ref" in rule or not isinstance(rule.get("value"), list)
+    ):
+        problems.append(f"{path}: {op} needs a list as value")
+    if rule.get("dataref") in PSEUDO_DATAREFS:
+        problems.extend(_pseudo_problems(rule, path))
     return problems
+
+
+def _pseudo_problems(rule, path):
+    """A typo in a phase name would leave the rule dead, so check the values."""
+    from .flight_phase import Phase  # late: flight_phase imports this module
+
+    if "ref" in rule:
+        return [f"{path}: {rule['dataref']} cannot be compared with a ref"]
+    value = rule.get("value")
+    if rule["dataref"] == PHASE_ORDER_DATAREF:
+        ok = isinstance(value, int) and not isinstance(value, bool) and 0 <= value < len(Phase)
+        return [] if ok else [f"{path}: {rule['dataref']} compares with a whole number 0-{len(Phase) - 1}"]
+    names = {p.value for p in Phase}
+    values = value if isinstance(value, list) else [value]
+    bad = [v for v in values if v not in names]
+    if bad:
+        return [f"{path}: unknown flight phase {bad!r} (known: {', '.join(sorted(names))})"]
+    if rule.get("op") not in ("eq", "neq", "in", "not_in"):
+        return [f"{path}: {rule['dataref']} takes eq, neq, in or not_in (use {PHASE_ORDER_DATAREF} to order)"]
+    return []
 
 
 def _resolve_ref(rule: dict, state: dict):
