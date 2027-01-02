@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 from django.test import SimpleTestCase, TestCase
 
-from checklist.models import FlightSession
+from checklist.models import FlightInfo, FlightSession
 from checklist.temperature import (
     SIM_TEMP_DATAREF,
     format_temperature,
@@ -63,10 +63,12 @@ class TestScreensShowBestTemperature(TestCase):
         fs = _session(temp, age)
         session = self.client.session
         session["flight_session_key"] = fs.session_key
-        if with_plan:
-            session["sb_origin"] = "EHAM"
-            session["sb_temp"] = "-4°C"
         session.save()
+        if with_plan:
+            # The plan belongs to the flight, not to the browser.
+            FlightInfo.objects.create(
+                flight_session=fs, origin_icao="EHAM", destination_icao="LOWI", oat=-4
+            )
         return fs
 
     def test_profile_shows_plan_and_sim(self):

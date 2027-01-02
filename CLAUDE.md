@@ -149,15 +149,18 @@ The Django session stores the user's profile state instead of a DB record (for a
 | Key | Content |
 |---|---|
 | `attrib` | `list[int]` — active attribute IDs |
-| `dual_mode` | `bool` — PF/PM crew role split active |
-| `pilot_role` / `captain_role` | `str` — role assignment |
-| `sb_origin`, `sb_destination`, `sb_runway`, `sb_temp`, `sb_flaps` | Cached SimBrief fields shown in the sidebar |
+| `flight_session_key` | handle of the running flight (anonymous users; signed-in users are found through the account) |
+| `sb_origin`, `sb_destination`, `sb_runway`, `sb_temp`, `sb_flaps`, … | The SimBrief plan being prepared on the setup page, copied into the flight at Start. Not read by in-flight screens; see below |
+
+Crew roles are not in the session any more: they are `FlightSession.pilot_role` / `pilot_function`.
 
 ### SimBrief integration (`checklist/simbrief.py`)
 
 `SimBrief(pilot_id).fetch_data()` fetches an XML plan and parses origin, destination, runway, temperature, altimeter, flap/bleed settings. `update_profile_with_simbrief()` in `views.py` translates temperature and bleed state into attribute IDs added to the session.
 
-**Temperature shown on screen** (`checklist/temperature.py`): `temperature_info(flight_session, sb_temp)` is the one place that decides it. The profile shows both the plan's and the sim's value (`temp_info`); everywhere else shows `temp.best` — the sim's outside air temperature while the plugin is fresh (`SIM_FRESH_SECONDS`), else the plan's, else "—". `temperature_context` (context processor) supplies `temp` to every template, `poll_view` returns `temperature`, and `temperature.js` (`SimFlowTemp.apply`, from both poll loops) keeps the `[data-temp-value]` / `[data-temp-source]` elements live. Do not read `session.sb_temp` in a template.
+**Temperature shown on screen** (`checklist/temperature.py`): `temperature_info(flight_session, sb_temp)` is the one place that decides it. The profile shows both the plan's and the sim's value (`temp_info`); everywhere else shows `temp.best` — the sim's outside air temperature while the plugin is fresh (`SIM_FRESH_SECONDS`), else the plan's, else "—". `flight_context` (context processor) supplies `temp` to every template, `poll_view` returns `temperature`, and `temperature.js` (`SimFlowTemp.apply`, from both poll loops) keeps the `[data-temp-value]` / `[data-temp-source]` elements live. Do not read `session.sb_temp` in a template.
+
+**Flight state lives on the server, not in the browser** (`checklist/flight_session.py`). During a flight everything is read from the `FlightSession`: the crew (`crew_state`: `pilot_role` / `pilot_function`, toggled through `update_session_role`), the plan (`plan_values`, from `FlightInfo`) and the route in the header bar. `flight_context` hands `crew`, `flight_route` and `temp` to every template; templates never read `request.session.dual_mode`, `pilot_role`, `captain_role` or `sb_*`. The browser session keeps only `flight_session_key` (the handle for anonymous users; signed-in users are found through the account) and the plan *being prepared* on the setup page (`sb_*`, read only by `profile_view` and at Start). A flight that ended clears those keys on the next lookup.
 
 ### Views (`checklist/views.py`)
 

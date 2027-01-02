@@ -3,7 +3,7 @@
     <label>
         <input type="checkbox" class="switch-input"
                name="pilot_role" id="pilot_role" value="PM"
-               {% if request.session.pilot_role == "PM" %}checked{% endif %}>
+               {% if crew.pilot_role == "PM" %}checked{% endif %}>
         <span class="switch-track"></span>
     </label>
     <span class="toggle-row-label">Pilot Monitoring</span>
@@ -13,7 +13,7 @@
     <label>
         <input type="checkbox" class="switch-input"
                name="captain_role" id="captain_role" value="FO"
-               {% if request.session.captain_role == "FO" %}checked{% endif %}>
+               {% if crew.captain_role == "FO" %}checked{% endif %}>
         <span class="switch-track"></span>
     </label>
     <span class="toggle-row-label">First Officer</span>

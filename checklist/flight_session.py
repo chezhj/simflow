@@ -23,6 +23,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from .models import FlightSession
+from .temperature import format_temperature
 
 # A browser polls every 1.5 s; one write a minute is plenty against a 12 h limit.
 TOUCH_INTERVAL = timedelta(seconds=60)
@@ -32,6 +33,7 @@ TOUCH_INTERVAL = timedelta(seconds=60)
 # pilot's own input, and the setup page needs it to fetch the next plan.
 FLIGHT_SESSION_KEYS = [
     "flight_session_key",
+    # Left over from earlier versions, which kept the crew in the browser.
     "dual_mode",
     "pilot_role",
     "captain_role",
@@ -79,27 +81,44 @@ def _touch(request, found):
         found.last_activity = now
 
 
-def sync_crew_state(request, flight_session):
+def crew_state(flight_session) -> dict:
     """
-    Make this browser's crew keys (dual_mode, pilot_role, captain_role) match
-    the flight, which is where they are stored for every device.
+    Crew mode and roles of a flight, for templates and views: ``dual`` (PF/PM and
+    C/FO split active), ``pilot_role`` (PF or PM) and ``captain_role`` (C or FO).
 
-    Only writes when something differs, so it costs nothing on a request that
-    already agrees. A single-pilot flight clears the role keys.
+    Read from the flight on every request, never from the browser, so every
+    device shows the same crew. No flight means single-pilot.
     """
-    store = request.session
-    if flight_session.pilot_role == "SOLO":
-        if store.get("dual_mode") or store.get("flight_session_key") != flight_session.session_key:
-            store["dual_mode"] = False
-            store.pop("pilot_role", None)
-            store.pop("captain_role", None)
-    else:
-        want = (True, flight_session.pilot_role, flight_session.pilot_function)
-        have = (store.get("dual_mode"), store.get("pilot_role"), store.get("captain_role"))
-        if want != have:
-            store["dual_mode"], store["pilot_role"], store["captain_role"] = want
-    if store.get("flight_session_key") != flight_session.session_key:
-        store["flight_session_key"] = flight_session.session_key
+    if flight_session is None or flight_session.pilot_role == "SOLO":
+        return {"dual": False, "pilot_role": "", "captain_role": ""}
+    return {
+        "dual": True,
+        "pilot_role": flight_session.pilot_role,
+        "captain_role": flight_session.pilot_function,
+    }
+
+
+def plan_values(flight_session) -> dict:
+    """
+    The flight plan a flight was started with, from its FlightInfo: ``origin``,
+    ``destination``, ``runway``, ``flaps``, ``callsign``, ``block_fuel``,
+    ``finres_altn`` and ``temp`` (display string, ``""`` when unknown).
+    Empty strings / None for a flight without FlightInfo, and for no flight.
+    """
+    info = getattr(flight_session, "flight_info", None) if flight_session else None
+    if info is None:
+        return {"origin": "", "destination": "", "runway": "", "flaps": "",
+                "callsign": "", "block_fuel": None, "finres_altn": None, "temp": ""}
+    return {
+        "origin": info.origin_icao,
+        "destination": info.destination_icao,
+        "runway": info.departure_runway,
+        "flaps": info.flaps_setting,
+        "callsign": info.callsign,
+        "block_fuel": info.block_fuel_kg,
+        "finres_altn": info.finres_altn_kg,
+        "temp": format_temperature(info.oat) if info.oat is not None else "",
+    }
 
 
 def get_active_flight_session(request, touch=True):
@@ -141,9 +160,7 @@ def get_active_flight_session(request, touch=True):
     )
     if found is not None and expire_if_idle(found):
         found = None
-    if found is not None:
-        sync_crew_state(request, found)
-    elif session_key:
+    if found is None and session_key:
         # The flight this browser was on is over (idle, or ended from another
         # device). Forget it and its plan, so the setup page fetches a fresh one
         # instead of building the next flight from yesterday's.

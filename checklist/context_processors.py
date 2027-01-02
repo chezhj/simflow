@@ -2,7 +2,7 @@
 Custom context processors for the checklist app.
 """
 
-from .flight_session import get_active_flight_session
+from .flight_session import crew_state, get_active_flight_session, plan_values
 from .models import SOP
 from .temperature import temperature_info
 
@@ -26,15 +26,35 @@ def sop_context(request):
     }
 
 
-def temperature_context(request):
+def flight_context(request):
     """
-    Injects the temperature to show on every screen except the profile.
+    Everything the screens show about the current flight, read from the flight
+    itself so that every device of the account shows the same thing:
 
-    Provides ``temp`` (see ``checklist.temperature.temperature_info``): ``best``
-    is the connected sim's outside air temperature when there is one, else the
-    SimBrief plan's, else ``""``. A visitor without a flight session costs no query.
+    ``temp``         see ``checklist.temperature.temperature_info``: the connected
+                     sim's outside air temperature, else the plan's, else ``""``.
+    ``flight_route`` ``{"origin", "destination"}`` of the flight's plan; before a
+                     flight exists (the setup page) the plan being prepared.
+    ``crew``         ``{"dual", "pilot_role", "captain_role"}``, see ``crew_state``.
+
+    A visitor without a flight session costs no query.
     """
     session = getattr(request, "session", None)
-    flight_session = get_active_flight_session(request, touch=False) if session is not None else None
-    sb_temp = session.get("sb_temp", "") if session is not None else ""
-    return {"temp": temperature_info(flight_session, sb_temp)}
+    flight_session = (
+        get_active_flight_session(request, touch=False) if session is not None else None
+    )
+    plan = plan_values(flight_session)
+    if flight_session is not None:
+        route = {"origin": plan["origin"], "destination": plan["destination"]}
+    else:
+        # No flight yet: only the setup page's plan in preparation exists.
+        route = {
+            "origin": session.get("sb_origin", "") if session is not None else "",
+            "destination": session.get("sb_destination", "") if session is not None else "",
+        }
+    setup_temp = "" if flight_session is not None or session is None else session.get("sb_temp", "")
+    return {
+        "temp": temperature_info(flight_session, plan["temp"] or setup_temp),
+        "flight_route": route,
+        "crew": crew_state(flight_session),
+    }
