@@ -93,11 +93,13 @@ class TestPanelPages(TestCase):
         proc = Procedure.objects.create(title="P", step=1, slug="p", sop=sop)
         CheckItemFactory(procedure=proc, step=1)
         self.session = FlightSession.objects.create(active_phase="p")
-        FlightInfo.objects.create(flight_session=self.session, ofp=OFP)
+        FlightInfo.objects.create(
+            flight_session=self.session, origin_icao="EHAM", oat=-4, ofp=OFP
+        )
         s = self.client.session
         s["flight_session_key"] = self.session.session_key
-        s["sb_origin"] = "STALE"
-        s["sb_temp"] = "-4°C"
+        s["sb_origin"] = "STALE"  # the browser's own plan must not be shown
+        s["sb_temp"] = "+30°C"
         s.save()
 
     def _panel_html(self, name, *args):

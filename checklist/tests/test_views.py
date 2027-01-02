@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, Mock, patch
 from django.db.models.query import QuerySet
 from django.test import RequestFactory, TestCase
 
-from checklist.models import Attribute, FlightItemState, FlightSession, FlightSessionAttribute, Procedure, UserAttributeDefault
+from checklist.models import Attribute, FlightInfo, FlightItemState, FlightSession, FlightSessionAttribute, Procedure, UserAttributeDefault
 from checklist.tests.testFactories import (
     AttributeFactory,
     CheckItemFactory,
@@ -365,7 +365,8 @@ class TestProfileView(ViewTestCase):
         key = request.session["flight_session_key"]
         session = FlightSession.objects.get(session_key=key)
         self.assertEqual(session.pilot_role, "PF")
-        self.assertTrue(request.session.get("dual_mode"))
+        self.assertEqual(session.pilot_function, "C")
+        self.assertNotIn("dual_mode", request.session)  # crew lives on the flight
 
     def test_start_checklist_snapshots_require_all_visible(self):
         attr = Attribute.objects.create(
@@ -840,8 +841,7 @@ class TestUpdateSessionRole(TestCase):
             response.content,
             {"success": True, "pilot_role": "PM", "captain_role": "FO"},
         )
-        self.assertEqual(request.session["pilot_role"], "PM")
-        self.assertEqual(request.session["captain_role"], "FO")
+        self.assertNotIn("pilot_role", request.session)  # nothing kept in the browser
 
     def test_correct_assignment(self):
         request = self.factory.post(
@@ -855,8 +855,7 @@ class TestUpdateSessionRole(TestCase):
             response.content,
             {"success": True, "pilot_role": "PF", "captain_role": "C"},
         )
-        self.assertEqual(request.session["pilot_role"], "PF")
-        self.assertEqual(request.session["captain_role"], "C")
+        self.assertNotIn("captain_role", request.session)
 
 
 class TestIdleView(ViewTestCase):
@@ -1428,10 +1427,11 @@ class TestProfileUsesSimTemperatureWhenConnected(TestCase):
             last_plugin_contact=datetime.now(tz=timezone.utc),
             last_datarefs={"sim/weather/aircraft/temperature_ambient_deg_c": 5},
         )
+        FlightInfo.objects.create(  # plan says cold, sim says 5 °C
+            flight_session=self.fs, origin_icao="EHAM", destination_icao="LOWI", oat=-4
+        )
         session = self.client.session
         session["flight_session_key"] = self.fs.session_key
-        session["sb_origin"] = "EHAM"
-        session["sb_temp"] = "-4°C"  # plan says cold, sim says 5 °C
         session["sb_derived_attribs"] = [self.anti_ice.pk]
         session.save()
         FlightSessionAttribute.objects.create(

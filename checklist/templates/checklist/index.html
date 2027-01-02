@@ -10,7 +10,7 @@
         <legend>
             {% csrf_token %}
             <h1>Procedure overview</h1>
-            {% if request.session.dual_mode %}
+            {% if crew.dual %}
                 {% include "checklist/toggle_switches.html" %}
             {% endif %}
         </legend>

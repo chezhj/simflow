@@ -12,7 +12,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from checklist.models import FlightSession, Procedure
+from checklist.models import FlightInfo, FlightSession, Procedure
 from checklist.tests.testFactories import CheckItemFactory, SOPFactory
 
 User = get_user_model()
@@ -139,42 +139,86 @@ class TestEndFlight(_Base):
 
 
 class TestCrewRolesAcrossDevices(_Base):
+    """Crew roles live on the flight; the browser keeps no copy of them."""
+
     def setUp(self):
         super().setUp()
         self.flight.pilot_role = "PF"
         self.flight.pilot_function = "C"
         self.flight.save()
 
-    def test_second_device_gets_the_crew_roles(self):
+    def test_second_device_shows_the_crew_roles(self):
         phone = self._client()
         resp = phone.get(reverse("checklist:detail", args=["p1"]))
         self.assertEqual(resp.status_code, 200)
-        self.assertTrue(phone.session["dual_mode"])
-        self.assertEqual(phone.session["pilot_role"], "PF")
-        self.assertEqual(phone.session["captain_role"], "C")
         self.assertContains(resp, 'id="pilot_role"')
+        for key in ("dual_mode", "pilot_role", "captain_role"):
+            self.assertNotIn(key, phone.session)
 
     def test_single_pilot_flight_is_single_pilot_on_the_second_device(self):
         FlightSession.objects.filter(pk=self.flight.pk).update(
             pilot_role="SOLO", pilot_function="BOTH"
         )
-        phone = self._client()
-        resp = phone.get(reverse("checklist:detail", args=["p1"]))
+        resp = self._client().get(reverse("checklist:detail", args=["p1"]))
         self.assertNotContains(resp, 'id="pilot_role"')
-        self.assertFalse(phone.session["dual_mode"])
 
-    def test_toggle_is_stored_on_the_flight_and_reaches_the_other_device(self):
+    def test_toggle_is_stored_on_the_flight_and_shown_on_the_other_device(self):
         laptop, phone = self._client(), self._client()
-        laptop.get(reverse("checklist:detail", args=["p1"]))
         laptop.post(
             reverse("checklist:update_session_role"),
             {"pilot_role": "PM", "captain_role": "FO"},
         )
         flight = FlightSession.objects.get(pk=self.flight.pk)
         self.assertEqual((flight.pilot_role, flight.pilot_function), ("PM", "FO"))
-        phone.get(reverse("checklist:detail", args=["p1"]))
-        self.assertEqual(phone.session["pilot_role"], "PM")
-        self.assertEqual(phone.session["captain_role"], "FO")
+        self.assertNotIn("pilot_role", laptop.session)
+        html = phone.get(reverse("checklist:detail", args=["p1"])).content.decode()
+        pilot = html.split('id="pilot_role"')[0].rsplit("<input", 1)[1]
+        self.assertIn("checked", pilot + html.split('id="pilot_role"')[1][:40])
+
+
+class TestPlanComesFromTheFlight(_Base):
+    """Route and temperature are read from the flight, not from the browser."""
+
+    def setUp(self):
+        super().setUp()
+        FlightInfo.objects.create(
+            flight_session=self.flight,
+            origin_icao="EHAM",
+            destination_icao="LOWI",
+            oat=-4,
+        )
+
+    def test_header_route_on_a_device_that_never_opened_setup(self):
+        resp = self._client().get(reverse("checklist:detail", args=["p1"]))
+        self.assertContains(resp, "EHAM → LOWI")
+        self.assertNotContains(resp, "ORIG → DEST")
+
+    def test_the_browsers_own_plan_is_ignored_during_a_flight(self):
+        client = self._client()
+        session = client.session
+        session["sb_origin"], session["sb_destination"] = "EGLL", "KJFK"
+        session.save()
+        resp = client.get(reverse("checklist:detail", args=["p1"]))
+        self.assertContains(resp, "EHAM → LOWI")
+        self.assertNotContains(resp, "EGLL")
+
+    def test_poll_temperature_falls_back_to_the_flights_plan(self):
+        data = self._client().get("/api/poll/").json()
+        self.assertEqual(data["temperature"], {"best": "-4°C", "source": "simbrief"})
+
+    def test_setup_page_during_a_flight_shows_the_flights_plan(self):
+        client = self._client()
+        session = client.session
+        session["sb_origin"] = "EGLL"
+        session.save()
+        resp = client.get(reverse("checklist:start"))
+        self.assertEqual(resp.context["sb_origin"], "EHAM")
+        self.assertEqual(resp.context["sb_destination"], "LOWI")
+
+    def test_no_flight_shows_placeholders(self):
+        FlightSession.objects.all().delete()
+        resp = self._client().get(reverse("checklist:start"))
+        self.assertContains(resp, "ORIG → DEST")
 
 
 class TestOnlyUseCountsAsActivity(_Base):

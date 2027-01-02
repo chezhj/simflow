@@ -147,7 +147,7 @@
                         {% endif %}
 
                         <div class="ci-badges">
-                            {% if request.session.dual_mode %}
+                            {% if crew.dual %}
                                 {% if item.role != "BOTH" %}
                                     <span class="badge badge-role">{{ item.role }}</span>
                                 {% endif %}
@@ -933,6 +933,5 @@
 }());
 </script>
 {% if 'DEBUG'|setting == True %}
-<!-- debug: proc={{ procedure.slug }} attribs={{ request.session.attrib }} proctime={{ proctime }}s -->
 {% endif %}
 {% endblock end_script %}

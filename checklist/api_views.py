@@ -8,7 +8,7 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_GET, require_POST
 
 from . import flight_phase, live_values, procedure_report, waypoint
-from .flight_session import get_active_flight_session
+from .flight_session import get_active_flight_session, plan_values
 from .models import Attribute, CheckItem, FlightItemState, FlightSession, FlightSessionAttribute, IdleDataref, Procedure, SOP
 from .phase import DONE_STATUSES, PhaseContext, active_attribute_ids, phase_state
 from .rules import collect_datarefs, collect_leaf_evaluations, evaluate_rule
@@ -237,7 +237,7 @@ def poll_view(request):
     # would be a banner about a plugin that is not running.
     from .plugin_views import plugin_status_for_version
 
-    temp = temperature_info(session, request.session.get("sb_temp", ""))
+    temp = temperature_info(session, plan_values(session)["temp"])
 
     plugin_status = "ok"
     if sim_connected and session.plugin_version:

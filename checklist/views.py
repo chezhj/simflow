@@ -19,6 +19,8 @@ from checklist.simbrief import SimBrief
 from . import flight_phase
 from .flight_session import (
     FLIGHT_SESSION_KEYS,
+    crew_state,
+    plan_values,
     forget_flight_session,
     get_active_flight_session,
 )
@@ -420,7 +422,12 @@ def profile_view(request):
     if request.method == "POST" and request.POST.get("action") == "get_plan":
         simbrief_id = request.POST.get("simbrief_id", "").strip()
         if simbrief_id:
-            old_origin = request.session.get("sb_origin", "")
+            flight_now = get_active_flight_session(request)
+            old_origin = (
+                plan_values(flight_now)["origin"]
+                if flight_now is not None
+                else request.session.get("sb_origin", "")
+            )
             _fetch_and_cache_simbrief(request, simbrief_id)
             new_origin = request.session.get("sb_origin", "")
             # Detect a flight-plan change while a session is active
@@ -519,10 +526,6 @@ def profile_view(request):
                     existing_session.save(
                         update_fields=["pilot_role", "pilot_function"]
                     )
-                request.session["dual_mode"] = dual_mode
-                if dual_mode:
-                    request.session["pilot_role"] = pilot_role
-                    request.session["captain_role"] = "C"
                 active_slug = existing_session.active_phase
                 if active_slug:
                     return redirect("checklist:detail", slug=active_slug)
@@ -565,12 +568,6 @@ def profile_view(request):
         # Store session key — this is now the only flight-state key in Django session
         request.session["flight_session_key"] = session.session_key
 
-        # Write role state so the existing toggle_switches.js / update_session_role
-        # endpoint continue to work until they are migrated in a later step.
-        request.session["dual_mode"] = dual_mode
-        if dual_mode:
-            request.session["pilot_role"] = "PF"
-            request.session["captain_role"] = "C"
 
         first_proc = Procedure.objects.order_by("step").first()
         if first_proc:
@@ -622,8 +619,20 @@ def profile_view(request):
 
     # Where the temperature band comes from: "sim" while connected, else the plan.
     # The page itself shows both values (temp_info), so the pilot can compare.
-    temp_info = temperature_info(active_flight_session, request.session.get("sb_temp", ""))
-    temp_source = "simbrief" if request.session.get("sb_temp") else ""
+    # With a flight, the plan shown is the flight's own; the browser's copy is
+    # only the plan being prepared on this page before a flight exists.
+    shown_plan = plan_values(active_flight_session) if active_flight_session else {
+        "origin": request.session.get("sb_origin", ""),
+        "destination": request.session.get("sb_destination", ""),
+        "runway": request.session.get("sb_runway", ""),
+        "temp": request.session.get("sb_temp", ""),
+        "flaps": request.session.get("sb_flaps", ""),
+        "callsign": request.session.get("sb_callsign", ""),
+        "block_fuel": request.session.get("sb_block_fuel"),
+        "finres_altn": request.session.get("sb_finres_altn"),
+    }
+    temp_info = temperature_info(active_flight_session, shown_plan["temp"])
+    temp_source = "simbrief" if shown_plan["temp"] else ""
     temp_value = None
 
     # Pre-checked attribute IDs.
@@ -651,23 +660,23 @@ def profile_view(request):
                     prechecked_ids = prechecked_ids | {band_id}
         elif ofp_derived_fresh:
             prechecked_ids = prechecked_ids | ofp_derived_ids
-        dual_mode_active = active_flight_session.pilot_role != "SOLO"
+        dual_mode_active = crew_state(active_flight_session)["dual"]
     else:
         prechecked_ids = ofp_derived_ids | user_default_ids
-        dual_mode_active = request.session.get("dual_mode", False)
+        dual_mode_active = False
 
     context = {
         "conditions_attrs": conditions_attrs,
         "general_attrs": general_attrs,
         "simbrief_id": simbrief_id,
-        "sb_origin": request.session.get("sb_origin", ""),
-        "sb_destination": request.session.get("sb_destination", ""),
-        "sb_runway": request.session.get("sb_runway", ""),
-        "sb_temp": request.session.get("sb_temp", ""),
-        "sb_flaps": request.session.get("sb_flaps", ""),
-        "sb_callsign": request.session.get("sb_callsign", ""),
-        "sb_block_fuel": request.session.get("sb_block_fuel"),
-        "sb_finres_altn": request.session.get("sb_finres_altn"),
+        "sb_origin": shown_plan["origin"],
+        "sb_destination": shown_plan["destination"],
+        "sb_runway": shown_plan["runway"],
+        "sb_temp": shown_plan["temp"],
+        "sb_flaps": shown_plan["flaps"],
+        "sb_callsign": shown_plan["callsign"],
+        "sb_block_fuel": shown_plan["block_fuel"],
+        "sb_finres_altn": shown_plan["finres_altn"],
         "sb_error": request.session.get("sb_error", ""),
         "ofp_derived_ids": ofp_derived_ids,
         "user_default_ids": user_default_ids,
@@ -977,11 +986,9 @@ def procedure_detail(request, slug=None, pk=None):
     # but have an auto_check_rule that can fail and needs to gate the pilot).
     shown_items = _visible_items(allitems, active_attr_ids)
 
-    # Kept in the session for the templates; get_active_flight_session has just
-    # synced them from the flight, so a second device sees the same crew roles.
-    pilot_role = request.session.get("pilot_role", None)
-    captain_role = request.session.get("captain_role", None)
-    dual_mode = request.session.get("dual_mode", False)
+    # Crew roles come from the flight, never from the browser.
+    crew = crew_state(flight_session)
+    pilot_role, captain_role, dual_mode = crew["pilot_role"], crew["captain_role"], crew["dual"]
 
     # Flight data chips: resolved once per page (flight_info is select_related,
     # so no extra query). Display only; items without info or without a plan
@@ -1070,7 +1077,7 @@ def procedure_detail(request, slug=None, pk=None):
         "flight_session": flight_session,
         "flight_panel": flight_panel(
             flight_session,
-            temperature_info(flight_session, request.session.get("sb_temp", "")),
+            temperature_info(flight_session, plan_values(flight_session)["temp"]),
         ),
         "poll_interval_ms": settings.POLL_INTERVAL_MS,
     }
@@ -1151,7 +1158,7 @@ def idle_view(request):
         "flight_session": flight_session,
         "flight_panel": flight_panel(
             flight_session,
-            temperature_info(flight_session, request.session.get("sb_temp", "")),
+            temperature_info(flight_session, plan_values(flight_session)["temp"]),
         ),
         "keep_screen_on": _keep_screen_on(flight_session),
         "poll_interval_ms": settings.POLL_INTERVAL_MS,
@@ -1178,13 +1185,10 @@ class IndexView(generic.ListView):
 
 
 def update_session_role(request):
-    """Updates the session with the selected roles (Pilot Role and Captain Role)."""
+    """Stores the selected roles (Pilot Role and Captain Role) on the flight."""
     if request.method == "POST":
         pilot_role = request.POST.get("pilot_role", "PM")
         captain_role = request.POST.get("captain_role", "FO")
-        request.session["pilot_role"] = pilot_role
-        request.session["captain_role"] = captain_role
-        # Stored on the flight too, so every device of the account sees the toggle.
         flight_session = get_active_flight_session(request)
         if (
             flight_session is not None
